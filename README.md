@@ -153,16 +153,16 @@ npx @capacitor/assets generate --android
 
 ### Dashboard
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard.jpg)
 
 ### Products
 
-![Products](docs/screenshots/products.png)
+![Products](docs/screenshots/products.jpg)
 
 ### Inventory
 
-![Inventory](docs/screenshots/inventory.png)
+![Inventory](docs/screenshots/inventory.jpg)
 
 ### Reports
 
-![Reports](docs/screenshots/reports.png)
+![Reports](docs/screenshots/reports.jpg)
