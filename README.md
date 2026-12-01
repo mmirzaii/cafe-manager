@@ -148,3 +148,21 @@ npx @capacitor/assets generate --android
 این پروژه تحت مجوز **MIT License** منتشر شده است.
 
 برای اطلاعات بیشتر، فایل [LICENSE](LICENSE) را مشاهده کنید.
+
+## Screenshots
+
+### Dashboard
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+### Products
+
+![Products](docs/screenshots/products.png)
+
+### Inventory
+
+![Inventory](docs/screenshots/inventory.png)
+
+### Reports
+
+![Reports](docs/screenshots/reports.png)
