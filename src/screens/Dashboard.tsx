@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'; import { q } from '../lib/db'; import { jStr, monthRange, toJalali, faDate } from '../lib/jalali'; import { fa } from '../lib/fmt'; import { Stat } from '../ui';
+import { useEffect, useState } from 'react'; import { q } from '../lib/db'; import { jStr, monthRange, toJalali, faDate } from '../lib/jalali'; import { fa } from '../lib/fmt'; import { Stat } from '../ui'; import { AGG_SQL } from '../lib/reports';
 import { TrendChart } from '../charts';
-export const agg = (a: string, b: string) => q('SELECT s.date, SUM(i.qty) n, SUM(i.qty*i.sell_price) rev, SUM(i.qty*i.unit_cost) cost FROM sales s JOIN sale_items i ON i.sale_id=s.id WHERE s.date BETWEEN ? AND ? GROUP BY s.date ORDER BY s.date', [a, b]);
-const sum = (r: any[]) => r.reduce((s, x) => ({ n: s.n + x.n, rev: s.rev + x.rev, cost: s.cost + x.cost }), { n: 0, rev: 0, cost: 0 });
+export const agg = (a: string, b: string) => q(AGG_SQL, [a, b]);
+const sum = (r: any[]) => r.reduce((s, x) => ({ n: s.n + x.n, rev: s.rev + x.rev, cost: s.cost + x.cost, disc: s.disc + x.disc }), { n: 0, rev: 0, cost: 0, disc: 0 });
 export default function Dashboard({ go }: { go: (t: string) => void }) {
   const [today, setToday] = useState<any>(sum([])); const [month, setMonth] = useState<any>(sum([])); const [trend, setTrend] = useState<any[]>([]);
   useEffect(() => { (async () => {
