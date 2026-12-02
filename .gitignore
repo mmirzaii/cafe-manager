@@ -147,3 +147,6 @@ Desktop.ini
 
 # Local Gradle troubleshooting log
 android/gradle-log.txt
+
+# Android Release Signing Configuration
+key.properties
