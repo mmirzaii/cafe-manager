@@ -151,18 +151,31 @@ npx @capacitor/assets generate --android
 
 ## Screenshots
 
-### Dashboard
-
-![Dashboard](docs/screenshots/dashboard.jpg)
-
-### Products
-
-![Products](docs/screenshots/products.jpg)
-
-### Inventory
-
-![Inventory](docs/screenshots/inventory.jpg)
-
-### Reports
-
-![Reports](docs/screenshots/reports.jpg)
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/dashboard.jpg" width="300" alt="Dashboard" />
+        <br />
+        <b>Dashboard</b>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/products.jpg" width="300" alt="Products" />
+        <br />
+        <b>Products</b>
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/inventory.jpg" width="300" alt="Inventory" />
+        <br />
+        <b>Inventory</b>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/reports.jpg" width="300" alt="Reports" />
+        <br />
+        <b>Reports</b>
+      </td>
+    </tr>
+  </table>
+</div>
