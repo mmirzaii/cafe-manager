@@ -1,11 +1,13 @@
-import { q } from './db'; import { lineCost, U } from './units';
-export interface Product { id: number; name: string; sell_price: number; cost_override: number | null; active: number; calc: number; final: number; items: any[]; }
-export async function loadProducts(): Promise<Product[]> {
-  const ps = await q('SELECT * FROM products WHERE active=1 ORDER BY name');
-  const items = await q('SELECT r.*, i.name iname, i.price, i.qty iqty, i.unit iunit FROM recipe_items r JOIN ingredients i ON i.id=r.ingredient_id');
-  return ps.map(p => {
-    const its = items.filter(i => i.product_id === p.id);
-    const calc = its.reduce((s, i) => s + lineCost({ price: i.price, qty: i.iqty, unit: i.iunit as U }, i.qty, i.unit as U), 0);
-    return { ...p, items: its, calc, final: p.cost_override ?? calc };
-  });
+import { q } from './db'; import { ctxFromRows, CostCtx, Product } from './ctx';
+export type { CostCtx, Product };
+/** مواد اولیه و دستور پخت‌ها + تاریخچه قیمت‌ها؛ هزینه‌ی «ts» (پیش‌فرض: اکنون) با قیمت معتبر همان لحظه حساب می‌شود */
+export async function loadCtx(ts = Date.now()): Promise<CostCtx> {
+  return ctxFromRows({
+    ps: await q('SELECT * FROM products WHERE active=1 ORDER BY name'),
+    items: await q('SELECT r.*, i.name iname, i.price, i.qty iqty, i.unit iunit, i.pack_size ipack FROM recipe_items r JOIN ingredients i ON i.id=r.ingredient_id'),
+    ings: await q('SELECT id,price,qty,unit,pack_size FROM ingredients'),
+    histRows: await q('SELECT * FROM price_history ORDER BY effective_at,id'),
+    extras: await q('SELECT * FROM extras WHERE active=1 ORDER BY name'),
+  }, ts);
 }
+export const loadProducts = async (): Promise<Product[]> => (await loadCtx()).products;

@@ -2,16 +2,10 @@ import { CapacitorSQLite, SQLiteConnection, SQLiteDBConnection } from '@capacito
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { SCHEMA_V1 } from './schema'; import { buildMigration1to2, insertStmt, Stmt } from './migrate'; import { SCHEMA_VERSION } from './version';
+import { TABLES, Tables, buildBackupJson, buildBackupXlsx, parseBackupJson, parseBackupXlsx } from './backup';
 const sqlite = new SQLiteConnection(CapacitorSQLite); let conn: SQLiteDBConnection;
 const web = () => Capacitor.getPlatform() === 'web';
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS ingredients(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,price INTEGER NOT NULL,qty REAL NOT NULL,unit TEXT NOT NULL,active INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,sell_price INTEGER NOT NULL,cost_override INTEGER,active INTEGER NOT NULL DEFAULT 1);
-CREATE TABLE IF NOT EXISTS recipe_items(id INTEGER PRIMARY KEY AUTOINCREMENT,product_id INTEGER NOT NULL,ingredient_id INTEGER NOT NULL,qty REAL NOT NULL,unit TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS sales(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT NOT NULL UNIQUE);
-CREATE TABLE IF NOT EXISTS sale_items(id INTEGER PRIMARY KEY AUTOINCREMENT,sale_id INTEGER NOT NULL,product_id INTEGER,product_name TEXT NOT NULL,sell_price INTEGER NOT NULL,unit_cost INTEGER NOT NULL,qty INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS expenses(id INTEGER PRIMARY KEY AUTOINCREMENT,date TEXT NOT NULL,title TEXT,amount INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS ix_si ON sale_items(sale_id);`;
 // ---- وب (فقط برای توسعه در مرورگر): sql.js + ذخیره در IndexedDB ----
 let wdb: any;
 const idb = () => new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('cafe', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
@@ -22,11 +16,25 @@ export async function initDb() {
   if (web()) {
     const initSqlJs = (await import('sql.js')).default; const wasmUrl = (await import('sql.js/dist/sql-wasm.wasm?url')).default;
     const SQL = await initSqlJs({ locateFile: () => wasmUrl }); const saved = await idbGet();
-    wdb = saved ? new SQL.Database(saved) : new SQL.Database(); wdb.exec(SCHEMA); await persist(); return;
+    wdb = saved ? new SQL.Database(saved) : new SQL.Database(); await persist();
+  } else {
+    const ok = (await sqlite.checkConnectionsConsistency()).result && (await sqlite.isConnection('cafe', false)).result;
+    conn = ok ? await sqlite.retrieveConnection('cafe', false) : await sqlite.createConnection('cafe', false, 'no-encryption', 1, false);
+    await conn.open();
   }
-  const ok = (await sqlite.checkConnectionsConsistency()).result && (await sqlite.isConnection('cafe', false)).result;
-  conn = ok ? await sqlite.retrieveConnection('cafe', false) : await sqlite.createConnection('cafe', false, 'no-encryption', 1, false);
-  await conn.open(); await conn.execute(SCHEMA);
+  await ddl(SCHEMA_V1);                                          // CREATE IF NOT EXISTS: روی دیتابیس نسخه 1.0.0 هیچ تغییری نمی‌دهد
+  await migrate();
+}
+/** نسخه‌ی ساختار دیتابیس؛ دیتابیس 1.0.0 مقدار meta ندارد ← 1 */
+const schemaVersion = async () => Number((await q(`SELECT value FROM meta WHERE key='schema_version'`))[0]?.value ?? 1);
+async function migrate() {
+  const v = await schemaVersion();
+  if (v > SCHEMA_VERSION) throw new Error('این اطلاعات توسط نسخه‌ی جدیدتری از برنامه ساخته شده است. برنامه را به‌روز کنید.');
+  if (v < 2) {
+    try { await safetyCopyV1(); } catch { /* کپی ایمن بهترین‌تلاش است؛ خود Migration اتمیک است */ }
+    const m = await buildMigration1to2(q, Date.now());
+    await ddl(m.ddl); await tx(m.data);                           // داده + ثبت نسخه در یک تراکنش: یا کامل اعمال می‌شود یا هیچ
+  }
 }
 export const q = async (sql: string, p: any[] = []): Promise<any[]> => {
   if (!web()) return ((await conn.query(sql, p)).values ?? []) as any[];
@@ -36,35 +44,57 @@ export const run = async (sql: string, p: any[] = []): Promise<number> => {
   if (!web()) return (await conn.run(sql, p)).changes?.lastId as number;
   wdb.run(sql, p); const id = wdb.exec('SELECT last_insert_rowid()')[0].values[0][0] as number; await persist(); return id;
 };
+/** دستورهای ساختاری (DDL) در یک تراکنش */
+const ddl = async (sqls: string[]) => {
+  const sql = sqls.join(';\n') + ';';
+  if (!web()) { await conn.execute(sql, true); return; }
+  wdb.exec('BEGIN'); try { wdb.exec(sql); wdb.exec('COMMIT'); } catch (e) { wdb.exec('ROLLBACK'); throw e; }
+  await persist();
+};
 export const tx = async (set: { statement: string; values?: any[] }[]) => {
-  if (!web()) { await conn.executeSet(set, true); return; }
+  if (!web()) { await conn.executeSet(set.map(s => ({ statement: s.statement, values: s.values ?? [] })), true); return; }
   wdb.exec('BEGIN'); try { for (const s of set) wdb.run(s.statement, s.values ?? []); wdb.exec('COMMIT'); } catch (e) { wdb.exec('ROLLBACK'); throw e; }
   await persist();
 };
 
-// ---- پشتیبان‌گیری (نسخه ۱): {app, version, exportedAt, tables:{name:[rows]}} ----
-const TABLES = ['ingredients', 'products', 'recipe_items', 'sales', 'sale_items', 'expenses'];
-export async function exportBackup() {
-  const tables: any = {}; for (const t of TABLES) tables[t] = await q(`SELECT * FROM ${t}`);
-  const json = JSON.stringify({ app: 'cafe-manager', version: 1, exportedAt: new Date().toISOString(), tables });
-  const name = `cafe-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  if (web()) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json])); a.download = name; a.click(); return; }
-  const f = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
+// ---- پشتیبان‌گیری (قالب نسخه 2؛ قالب نسخه 1 هنگام بازیابی شناسایی و تبدیل می‌شود) ----
+export const readAllTables = async (): Promise<Tables> => { const t: Tables = {}; for (const x of TABLES) t[x.name] = await q(`SELECT * FROM ${x.name} ORDER BY id`); return t; };
+/** نسخه‌ی ایمن از وضعیت فعلی در حافظه‌ی خصوصی برنامه (قبل از Migration/بازیابی). روی وب (فقط توسعه) انجام نمی‌شود */
+async function safetyCopy(label: string) {
+  if (web()) return;
+  const tables = await readAllTables();
+  await Filesystem.writeFile({ path: `safety/${label}-${Date.now()}.json`, data: buildBackupJson(tables), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+}
+/** نسخه‌ی ایمن قبل از Migration، به همان قالب JSON نسخه 1 (قابل بازیابی در همین برنامه) */
+async function safetyCopyV1() {
+  if (web()) return; const tables: any = {};
+  for (const t of ['ingredients', 'products', 'recipe_items', 'sales', 'sale_items', 'expenses']) tables[t] = await q(`SELECT * FROM ${t}`);
+  await Filesystem.writeFile({ path: `safety/pre-migration-v1-${Date.now()}.json`, data: JSON.stringify({ app: 'cafe-manager', version: 1, exportedAt: new Date().toISOString(), tables }), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+}
+export type BackupFormat = 'json' | 'xlsx';
+export async function exportBackup(format: BackupFormat = 'json') {
+  const tables = await readAllTables(); const now = new Date(); const name = `cafe-backup-${now.toISOString().slice(0, 10)}.${format}`;
+  if (web()) {
+    const blob = format === 'json' ? new Blob([buildBackupJson(tables, now)]) : new Blob([await buildBackupXlsx(tables, now)]);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); return;
+  }
+  const f = format === 'json'
+    ? await Filesystem.writeFile({ path: name, data: buildBackupJson(tables, now), directory: Directory.Cache, encoding: Encoding.UTF8 })
+    : await Filesystem.writeFile({ path: name, data: await buildBackupXlsx(tables, now, 'base64'), directory: Directory.Cache });
   await Share.share({ title: name, url: f.uri });
 }
-export async function importBackup(text: string) {
-  const d = JSON.parse(text);
-  if (d.app !== 'cafe-manager' || d.version !== 1 || !d.tables) throw new Error('فایل پشتیبان معتبر نیست');
-  const set: { statement: string; values?: any[] }[] = [];
-  for (const t of [...TABLES].reverse()) {
-    set.push({
-      statement: `DELETE FROM ${t}`,
-      values: []
-    });
-  }
-  for (const t of TABLES) for (const r of d.tables[t] ?? []) {
-    const cols = Object.keys(r); if (cols.some(c => !/^[a-z_]+$/.test(c))) throw new Error('ستون نامعتبر');
-    set.push({ statement: `INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`, values: cols.map(c => r[c]) });
-  }
+/** خواندن و اعتبارسنجی فایل (JSON یا Excel، نسخه 1 یا 2) بدون هیچ تغییری در دیتابیس */
+export async function readBackupFile(file: File) {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b) return parseBackupXlsx(buf);          // «PK» = zip = xlsx
+  return parseBackupJson(new TextDecoder('utf-8').decode(buf));
+}
+/** جایگزینی کامل اطلاعات با جدول‌های اعتبارسنجی‌شده؛ اتمیک: در صورت هر خطا همه‌چیز به حالت قبل برمی‌گردد */
+export async function restoreTables(tables: Tables) {
+  if (!web()) { try { await safetyCopy('pre-restore'); } catch (e: any) { throw new Error('ساخت نسخه‌ی ایمن از اطلاعات فعلی ممکن نشد؛ بازیابی انجام نشد'); } }
+  const set: Stmt[] = [];
+  for (const t of [...TABLES].reverse()) set.push({ statement: `DELETE FROM ${t.name}` });
+  for (const t of TABLES) for (const r of tables[t.name]) set.push(insertStmt(t.name, r));
   await tx(set);
 }
+export const counts = (t: Tables) => Object.fromEntries(TABLES.map(x => [x.name, t[x.name].length]));
