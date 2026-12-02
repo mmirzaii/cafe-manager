@@ -214,9 +214,21 @@ npx @capacitor/assets generate --android
         <b>Inventory</b>
       </td>
       <td align="center">
-        <img src="docs/screenshots/reports.jpg" width="300" alt="Reports" />
+        <img src="docs/screenshots/orders.jpg" width="300" alt="Reports" />
+        <br />
+        <b>Orders</b>
+      </td>
+    </tr>
+    <tr>
+      <td align="center">
+        <img src="docs/screenshots/reports.jpg" width="300" alt="reports" />
         <br />
         <b>Reports</b>
+      </td>
+      <td align="center">
+        <img src="docs/screenshots/reports2.jpg" width="300" alt="Reports" />
+        <br />
+        <b>Continued reports</b>
       </td>
     </tr>
   </table>
