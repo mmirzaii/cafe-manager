@@ -1,12 +1,16 @@
-
 // Top-level build file
 
 buildscript {
     repositories {
+        maven {
+            url 'https://maven.aliyun.com/repository/google'
+        }
+
+        maven {
+            url 'https://maven.aliyun.com/repository/public'
+        }
+
         google()
-      maven {
-    url 'https://maven.aliyun.com/repository/public'
-}
         mavenCentral()
     }
 
@@ -20,10 +24,15 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        maven {
+            url 'https://maven.aliyun.com/repository/google'
+        }
+
+        maven {
+            url 'https://maven.aliyun.com/repository/public'
+        }
+
         google()
-maven {
-    url 'https://maven.aliyun.com/repository/public'
-}
         mavenCentral()
     }
 }

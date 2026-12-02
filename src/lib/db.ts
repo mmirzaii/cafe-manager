@@ -56,7 +56,12 @@ export async function importBackup(text: string) {
   const d = JSON.parse(text);
   if (d.app !== 'cafe-manager' || d.version !== 1 || !d.tables) throw new Error('فایل پشتیبان معتبر نیست');
   const set: { statement: string; values?: any[] }[] = [];
-  for (const t of [...TABLES].reverse()) set.push({ statement: `DELETE FROM ${t}` });
+  for (const t of [...TABLES].reverse()) {
+    set.push({
+      statement: `DELETE FROM ${t}`,
+      values: []
+    });
+  }
   for (const t of TABLES) for (const r of d.tables[t] ?? []) {
     const cols = Object.keys(r); if (cols.some(c => !/^[a-z_]+$/.test(c))) throw new Error('ستون نامعتبر');
     set.push({ statement: `INSERT INTO ${t}(${cols.join(',')}) VALUES(${cols.map(() => '?').join(',')})`, values: cols.map(c => r[c]) });
