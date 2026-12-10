@@ -150,3 +150,5 @@ android/gradle-log.txt
 
 # Android Release Signing Configuration
 key.properties
+tests/ui/.out/
+.test-build/

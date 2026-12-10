@@ -1,14 +1,16 @@
 {
   "name": "cafe-manager",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "android:sync": "npm run build && npx cap sync android",
     "test": "node scripts/run-tests.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:tz": "node scripts/run-tests-tz.mjs",
+    "test:ui": "node tests/ui/run.mjs"
   },
   "dependencies": {
     "@capacitor-community/sqlite": "^6.0.2",
