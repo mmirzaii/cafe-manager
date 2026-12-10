@@ -6,11 +6,14 @@
   src: url(./fonts/Shabnam.woff2) format("woff2");
   font-display: swap;
 }
-/* فونت فارسی: README را ببینید. تا آن زمان از Tahoma استفاده می‌شود */
+/* فونت انگلیسی: Inter (SIL OFL 1.1)، زیرمجموعه‌ی لاتین؛ فونت فارسی: Shabnam. تعریف خانواده‌ها در src/theme/theme.ts */
+@font-face { font-family: Inter; font-weight: 400; src: url(./fonts/Inter-Regular.woff) format("woff"); font-display: swap; }
+@font-face { font-family: Inter; font-weight: 600; src: url(./fonts/Inter-SemiBold.woff) format("woff"); font-display: swap; }
+@font-face { font-family: Inter; font-weight: 700; src: url(./fonts/Inter-Bold.woff) format("woff"); font-display: swap; }
 @layer base {
   body {
     @apply bg-bg text-ink font-sans;
-    margin: 0;
+    margin: 0; line-height: var(--lh);
     -webkit-tap-highlight-color: transparent;
   }
 }
@@ -19,12 +22,21 @@
     @apply bg-surface rounded-card shadow-card p-4;
   }
   .btn {
-    @apply rounded-btn bg-primary text-white px-4 py-3 font-bold active:opacity-80;
+    @apply rounded-btn bg-primary text-white px-4 py-3 font-bold active:opacity-80 disabled:opacity-40 min-h-[var(--touch)] inline-flex items-center justify-center gap-2;
   }
   .btn2 {
-    @apply rounded-btn bg-bg border border-line text-ink px-4 py-3 active:opacity-80;
+    @apply rounded-btn bg-bg border border-line text-ink px-4 py-3 active:opacity-80 disabled:opacity-40 min-h-[var(--touch)] inline-flex items-center justify-center gap-2;
+  }
+  .icon-btn {
+    @apply inline-flex items-center justify-center rounded-btn min-h-[var(--touch)] min-w-[var(--touch)] active:bg-line/60;
   }
   .inp {
-    @apply w-full rounded-btn border border-line bg-surface px-3 py-3 outline-none focus:border-primary;
+    @apply w-full rounded-btn border border-line bg-surface px-3 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 min-h-[var(--touch)];
+  }
+  .chip {
+    @apply rounded-btn border px-3 min-h-[var(--touch)] text-sm inline-flex items-center;
   }
 }
+
+b, strong, .font-bold { font-weight: var(--bold, 700); }
+:focus-visible { outline: 2px solid rgb(var(--c-accent)); outline-offset: 2px; }

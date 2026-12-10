@@ -1,17 +1,21 @@
-import { useEffect, useState } from 'react'; import { q } from '../lib/db'; import { jStr, monthRange, toJalali, faDate } from '../lib/jalali'; import { fa } from '../lib/fmt'; import { Stat } from '../ui'; import { AGG_SQL } from '../lib/reports';
-import { TrendChart } from '../charts';
-export const agg = (a: string, b: string) => q(AGG_SQL, [a, b]);
-const sum = (r: any[]) => r.reduce((s, x) => ({ n: s.n + x.n, rev: s.rev + x.rev, cost: s.cost + x.cost, disc: s.disc + x.disc }), { n: 0, rev: 0, cost: 0, disc: 0 });
+import { q } from '../lib/db'; import { nf } from '../lib/fmt'; import { Stat, PageTitle, Loading, ErrorState } from '../ui'; import { AGG_SQL } from '../lib/reports';
+import { TrendChart } from '../charts'; import { useLoad } from '../hooks'; import { useSettings } from '../settings'; import { t } from '../i18n';
+import { monthOfIso, todayIso } from '../lib/dates'; import { toSeries, lastDaysRange, DayRow } from '../lib/series';
+export const agg = (a: string, b: string): Promise<DayRow[]> => q(AGG_SQL, [a, b]);
+const sum = (r: DayRow[]) => r.reduce((s, x) => ({ n: s.n + x.n, rev: s.rev + x.rev, cost: s.cost + x.cost, disc: s.disc + x.disc }), { n: 0, rev: 0, cost: 0, disc: 0 });
 export default function Dashboard({ go }: { go: (t: string) => void }) {
-  const [today, setToday] = useState<any>(sum([])); const [month, setMonth] = useState<any>(sum([])); const [trend, setTrend] = useState<any[]>([]);
-  useEffect(() => { (async () => {
-    const n = new Date(), t = jStr(n); const [y, m] = toJalali(n.getFullYear(), n.getMonth() + 1, n.getDate()); const [a, b] = monthRange(y, m);
-    const rows = await agg(a, b); setToday(sum(rows.filter(r => r.date === t))); setMonth(sum(rows)); setTrend(rows.slice(-14).map(r => ({ d: faDate(r.date.slice(8)), rev: r.rev })));
-  })(); }, []);
-  return (<div className="space-y-3"><h1 className="text-xl font-bold">امروز · {faDate(jStr(new Date()))}</h1>
-    <div className="grid grid-cols-2 gap-3"><Stat label="فروش امروز (تومان)" value={fa(today.rev)} /><Stat label="هزینه تولید امروز" value={fa(today.cost)} />
-      <Stat label="سود ناخالص امروز" value={fa(today.rev - today.cost)} tone="text-success" /><Stat label="تعداد فروخته‌شده" value={fa(today.n)} />
-      <Stat label="فروش این ماه" value={fa(month.rev)} /><Stat label="سود ناخالص این ماه" value={fa(month.rev - month.cost)} tone="text-success" /></div>
-    <div className="card"><div className="text-sm text-muted mb-1">روند فروش ۱۴ روز اخیر</div><TrendChart data={trend} /></div>
-    <button className="btn w-full" onClick={() => go('sales')}>ثبت فروش امروز</button></div>);
+  const { calendar, lang, date } = useSettings(); const today = todayIso();
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [a, b] = monthOfIso(calendar, today).range; const [ta, tb] = lastDaysRange(today, 14);
+    const month = await agg(a, b); const trend = await agg(ta, tb);                       // ماه جاری (به نسبت تقویم انتخابی) و ۱۴ روز اخیر
+    return { today: sum(month.filter(r => r.day === today)), month: sum(month), trend: toSeries(trend, ta, tb, calendar, lang) };
+  }, [calendar, lang, today]);
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (loading || !data) return <Loading />;
+  return (<div className="space-y-3"><PageTitle sub={date(today, 'weekday')}>{t('dash.title', { date: date(today) })}</PageTitle>
+    <div className="grid grid-cols-2 gap-3"><Stat label={t('dash.salesToday')} value={nf(data.today.rev)} /><Stat label={t('dash.costToday')} value={nf(data.today.cost)} />
+      <Stat label={t('dash.profitToday')} value={nf(data.today.rev - data.today.cost)} tone="text-success" /><Stat label={t('dash.countToday')} value={nf(data.today.n)} />
+      <Stat label={t('dash.salesMonth')} value={nf(data.month.rev)} /><Stat label={t('dash.profitMonth')} value={nf(data.month.rev - data.month.cost)} tone="text-success" /></div>
+    <div className="card"><div className="text-sm text-muted mb-1">{t('dash.trend')}</div><TrendChart data={data.trend} /></div>
+    <button className="btn w-full" onClick={() => go('sales')}>{t('dash.cta')}</button></div>);
 }
