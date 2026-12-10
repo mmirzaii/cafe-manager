@@ -1,5 +1,5 @@
 // ساخت دستورهای ذخیره‌ی سفارش و تغییر قیمت (خالص و قابل تست). هر مجموعه در یک تراکنش اجرا می‌شود.
-import { Stmt } from './migrate'; import { orderTotals, sameSpec, nextEffectiveAt } from './pricing'; import { Spec } from './units'; import { jStr } from './jalali';
+import { Stmt } from './migrate'; import { orderTotals, sameSpec, nextEffectiveAt } from './pricing'; import { Spec } from './units'; import { isoOfTs, isoToJalaliStr } from './dates';
 
 export interface OrderRow { product_id: number; name: string; price: number; cost: number; qty: number; }
 export interface OrderExtra { extra_id: number | null; name: string; qty: number; unit: string; rate: number; }
@@ -8,10 +8,10 @@ export const extraCost = (e: { rate: number; qty: number }) => Math.round(e.rate
 export function buildOrderStmts(o: { id: number; isNew: boolean; ts: number; pct: number; rows: OrderRow[]; extras: OrderExtra[] }) {
   const items = o.rows.filter(r => r.qty > 0);
   const t = orderTotals({ items: items.map(r => ({ qty: r.qty, sell_price: r.price, unit_cost: r.cost })), extras: o.extras.map(e => ({ cost: extraCost(e) })), discount_pct: o.pct });
-  const date = jStr(new Date(o.ts));
+  const day = isoOfTs(o.ts); const date = isoToJalaliStr(day);   // day = روز میلادی (مبنای همه‌ی گزارش‌ها)؛ date = آینه‌ی متنی جلالی فقط برای سازگاری با قالب‌های قبلی
   const head: Stmt = o.isNew
-    ? { statement: 'INSERT INTO orders(id,ts,date,discount_pct,gross,discount_amt,net,cost,legacy) VALUES(?,?,?,?,?,?,?,?,0)', values: [o.id, o.ts, date, o.pct, t.gross, t.discount_amt, t.net, t.cost] }
-    : { statement: 'UPDATE orders SET ts=?,date=?,discount_pct=?,gross=?,discount_amt=?,net=?,cost=? WHERE id=?', values: [o.ts, date, o.pct, t.gross, t.discount_amt, t.net, t.cost, o.id] };
+    ? { statement: 'INSERT INTO orders(id,ts,date,day,discount_pct,gross,discount_amt,net,cost,legacy) VALUES(?,?,?,?,?,?,?,?,?,0)', values: [o.id, o.ts, date, day, o.pct, t.gross, t.discount_amt, t.net, t.cost] }
+    : { statement: 'UPDATE orders SET ts=?,date=?,day=?,discount_pct=?,gross=?,discount_amt=?,net=?,cost=? WHERE id=?', values: [o.ts, date, day, o.pct, t.gross, t.discount_amt, t.net, t.cost, o.id] };
   return { totals: t, stmts: [head,
     { statement: 'DELETE FROM order_items WHERE order_id=?', values: [o.id] }, { statement: 'DELETE FROM order_extras WHERE order_id=?', values: [o.id] },
     ...items.map(r => ({ statement: 'INSERT INTO order_items(order_id,product_id,product_name,sell_price,unit_cost,qty) VALUES(?,?,?,?,?,?)', values: [o.id, r.product_id, r.name, r.price, r.cost, r.qty] })),

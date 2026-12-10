@@ -1,9 +1,9 @@
 // g: m=جرم v=حجم c=شمارشی
 // ساختار واحدها:  کیلوگرم → گرم ،  لیتر → میلی‌لیتر ،  بسته → عدد (به اندازه «تعداد داخل بسته») ،  عدد → مستقل و بدون زیرمجموعه
 export const UNITS = {
-  kg: { l: 'کیلوگرم', g: 'm', f: 1000 }, g: { l: 'گرم', g: 'm', f: 1 },
-  L: { l: 'لیتر', g: 'v', f: 1000 }, ml: { l: 'میلی‌لیتر', g: 'v', f: 1 },
-  pack: { l: 'بسته', g: 'c', f: 1 }, piece: { l: 'عدد', g: 'c', f: 1 },
+  kg: { g: 'm', f: 1000 }, g: { g: 'm', f: 1 },
+  L: { g: 'v', f: 1000 }, ml: { g: 'v', f: 1 },
+  pack: { g: 'c', f: 1 }, piece: { g: 'c', f: 1 },
 } as const;
 export type U = keyof typeof UNITS;
 export const isUnit = (u: any): u is U => typeof u === 'string' && Object.prototype.hasOwnProperty.call(UNITS, u);
@@ -19,8 +19,8 @@ export const compatible = (a: U, b: U) => {
 };
 export const compatibleUnits = (a: U) => (Object.keys(UNITS) as U[]).filter(u => compatible(a, u));
 
-/** نام کوچک‌ترین واحد (برای نمایش «قیمت هر …») */
-export const baseLabel = (u: U) => UNITS[u].g === 'm' ? 'گرم' : UNITS[u].g === 'v' ? 'میلی‌لیتر' : u === 'pack' ? 'عدد' : 'عدد';
+/** گروه واحد: m=جرم v=حجم c=شمارشی (برای انتخاب عنوان «قیمت هر گرم/میلی‌لیتر/عدد»؛ متن در i18n) */
+export const unitGroup = (u: U) => UNITS[u].g;
 export const baseUnit = (u: U): U => UNITS[u].g === 'm' ? 'g' : UNITS[u].g === 'v' ? 'ml' : 'piece';
 
 export const validPackSize = (n: any) => typeof n === 'number' && Number.isInteger(n) && n > 0;

@@ -1,100 +1,71 @@
-import { CapacitorSQLite, SQLiteConnection, SQLiteDBConnection } from '@capacitor-community/sqlite';
-import { Capacitor } from '@capacitor/core';
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
-import { SCHEMA_V1 } from './schema'; import { buildMigration1to2, insertStmt, Stmt } from './migrate'; import { SCHEMA_VERSION } from './version';
-import { TABLES, Tables, buildBackupJson, buildBackupXlsx, parseBackupJson, parseBackupXlsx } from './backup';
-const sqlite = new SQLiteConnection(CapacitorSQLite); let conn: SQLiteDBConnection;
-const web = () => Capacitor.getPlatform() === 'web';
-// ---- وب (فقط برای توسعه در مرورگر): sql.js + ذخیره در IndexedDB ----
-let wdb: any;
-const idb = () => new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('cafe', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-const idbGet = async () => { const db = await idb(); return new Promise<Uint8Array | undefined>((res, rej) => { const r = db.transaction('kv').objectStore('kv').get('db'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); };
-const idbSet = async (v: Uint8Array) => { const db = await idb(); return new Promise<void>((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, 'db'); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
-const persist = async () => { if (web()) await idbSet(wdb.export()); };
-export async function initDb() {
-  if (web()) {
-    const initSqlJs = (await import('sql.js')).default; const wasmUrl = (await import('sql.js/dist/sql-wasm.wasm?url')).default;
-    const SQL = await initSqlJs({ locateFile: () => wasmUrl }); const saved = await idbGet();
-    wdb = saved ? new SQL.Database(saved) : new SQL.Database(); await persist();
-  } else {
-    const ok = (await sqlite.checkConnectionsConsistency()).result && (await sqlite.isConnection('cafe', false)).result;
-    conn = ok ? await sqlite.retrieveConnection('cafe', false) : await sqlite.createConnection('cafe', false, 'no-encryption', 1, false);
-    await conn.open();
-  }
-  await ddl(SCHEMA_V1);                                          // CREATE IF NOT EXISTS: روی دیتابیس نسخه 1.0.0 هیچ تغییری نمی‌دهد
+import { SCHEMA_V1 } from './schema'; import { buildMigration1to2, buildMigration2to3, UNIQUE_HISTORY_INDEX, insertStmt, Stmt, snapshot, verifyMigration } from './migrate';
+import { SCHEMA_VERSION } from './version'; import { fail } from './errors';
+import { TABLES, Tables, buildBackupJson, buildBackupXlsx, parseBackupJson, parseBackupXlsx, Normalized } from './backup';
+import { openDriver, query, runOne, execDdl, execSet } from './driver'; import { writePrivateFile, deliverFile } from './platform';
+import { Settings, DEFAULT_SETTINGS, settingStmts, settingsFromRows, SETTINGS_SELECT, SETTINGS_PARAMS } from './settings'; import type { Lang } from './dates';
+export const q = query, run = runOne, tx = execSet;
+
+/** باز کردن دیتابیس موجود، ساخت جدول‌های ناموجود (روی دیتابیس موجود هیچ تغییری نمی‌دهد) و ارتقای نسخه‌به‌نسخه. برمی‌گرداند: تنظیمات کاربر */
+export async function initDb(): Promise<Settings> {
+  await openDriver();
+  await execDdl(SCHEMA_V1);                                       // فقط CREATE ... IF NOT EXISTS
   await migrate();
+  try { await execDdl([UNIQUE_HISTORY_INDEX]); } catch { /* ایندکس تکمیلی است؛ بدون آن هم برنامه درست کار می‌کند */ }
+  return loadSettings();
 }
 /** نسخه‌ی ساختار دیتابیس؛ دیتابیس 1.0.0 مقدار meta ندارد ← 1 */
 const schemaVersion = async () => Number((await q(`SELECT value FROM meta WHERE key='schema_version'`))[0]?.value ?? 1);
+const V2_TABLES = ['ingredients', 'extras', 'price_history', 'products', 'recipe_items', 'orders', 'order_items', 'order_extras', 'expenses'];
 async function migrate() {
-  const v = await schemaVersion();
-  if (v > SCHEMA_VERSION) throw new Error('این اطلاعات توسط نسخه‌ی جدیدتری از برنامه ساخته شده است. برنامه را به‌روز کنید.');
+  let v = await schemaVersion();
+  if (v > SCHEMA_VERSION) fail('db.err.newerData');
   if (v < 2) {
-    try { await safetyCopyV1(); } catch { /* کپی ایمن بهترین‌تلاش است؛ خود Migration اتمیک است */ }
+    try { await safetyCopy('pre-migration-v1', 1, ['ingredients', 'products', 'recipe_items', 'sales', 'sale_items', 'expenses']); } catch { /* کپی ایمن بهترین‌تلاش است؛ خود Migration اتمیک است */ }
     const m = await buildMigration1to2(q, Date.now());
-    await ddl(m.ddl); await tx(m.data);                           // داده + ثبت نسخه در یک تراکنش: یا کامل اعمال می‌شود یا هیچ
+    await execDdl(m.ddl); await tx(m.data);                       // داده + ثبت نسخه در یک تراکنش: یا کامل اعمال می‌شود یا هیچ
+    v = 2;
+  }
+  if (v < 3) {
+    try { await safetyCopy('pre-migration-v2', 2, V2_TABLES); } catch { /* مثل بالا */ }
+    const before = await snapshot(q);
+    const m = await buildMigration2to3(q);
+    await execDdl(m.ddl); await tx(m.data);
+    const problems = verifyMigration(before, await snapshot(q));   // شمارش رکوردها و جمع مبالغ باید دقیقاً مثل قبل باشد
+    if (problems.length) fail('db.err.integrity', { detail: problems.join(', ') });
   }
 }
-export const q = async (sql: string, p: any[] = []): Promise<any[]> => {
-  if (!web()) return ((await conn.query(sql, p)).values ?? []) as any[];
-  const st = wdb.prepare(sql); st.bind(p); const out: any[] = []; while (st.step()) out.push(st.getAsObject()); st.free(); return out;
-};
-export const run = async (sql: string, p: any[] = []): Promise<number> => {
-  if (!web()) return (await conn.run(sql, p)).changes?.lastId as number;
-  wdb.run(sql, p); const id = wdb.exec('SELECT last_insert_rowid()')[0].values[0][0] as number; await persist(); return id;
-};
-/** دستورهای ساختاری (DDL) در یک تراکنش */
-const ddl = async (sqls: string[]) => {
-  const sql = sqls.join(';\n') + ';';
-  if (!web()) { await conn.execute(sql, true); return; }
-  wdb.exec('BEGIN'); try { wdb.exec(sql); wdb.exec('COMMIT'); } catch (e) { wdb.exec('ROLLBACK'); throw e; }
-  await persist();
-};
-export const tx = async (set: { statement: string; values?: any[] }[]) => {
-  if (!web()) { await conn.executeSet(set.map(s => ({ statement: s.statement, values: s.values ?? [] })), true); return; }
-  wdb.exec('BEGIN'); try { for (const s of set) wdb.run(s.statement, s.values ?? []); wdb.exec('COMMIT'); } catch (e) { wdb.exec('ROLLBACK'); throw e; }
-  await persist();
-};
 
-// ---- پشتیبان‌گیری (قالب نسخه 2؛ قالب نسخه 1 هنگام بازیابی شناسایی و تبدیل می‌شود) ----
+// ---- تنظیمات (جدول meta) ----
+export const loadSettings = async (): Promise<Settings> => settingsFromRows(await q(SETTINGS_SELECT, SETTINGS_PARAMS));
+export const saveSettings = (s: Settings) => tx(settingStmts(s));
+
+// ---- پشتیبان‌گیری (قالب 3؛ قالب‌های 1 و 2 هنگام بازیابی شناسایی و تبدیل می‌شوند) ----
 export const readAllTables = async (): Promise<Tables> => { const t: Tables = {}; for (const x of TABLES) t[x.name] = await q(`SELECT * FROM ${x.name} ORDER BY id`); return t; };
-/** نسخه‌ی ایمن از وضعیت فعلی در حافظه‌ی خصوصی برنامه (قبل از Migration/بازیابی). روی وب (فقط توسعه) انجام نمی‌شود */
-async function safetyCopy(label: string) {
-  if (web()) return;
-  const tables = await readAllTables();
-  await Filesystem.writeFile({ path: `safety/${label}-${Date.now()}.json`, data: buildBackupJson(tables), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
-}
-/** نسخه‌ی ایمن قبل از Migration، به همان قالب JSON نسخه 1 (قابل بازیابی در همین برنامه) */
-async function safetyCopyV1() {
-  if (web()) return; const tables: any = {};
-  for (const t of ['ingredients', 'products', 'recipe_items', 'sales', 'sale_items', 'expenses']) tables[t] = await q(`SELECT * FROM ${t}`);
-  await Filesystem.writeFile({ path: `safety/pre-migration-v1-${Date.now()}.json`, data: JSON.stringify({ app: 'cafe-manager', version: 1, exportedAt: new Date().toISOString(), tables }), directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+/** نسخه‌ی ایمن از وضعیت فعلی در حافظه‌ی خصوصی برنامه (قبل از Migration/بازیابی)، به قالبی که همین برنامه بازیابی می‌کند */
+async function safetyCopy(label: string, version: number, names: string[]) {
+  const tables: any = {}; for (const n of names) tables[n] = await q(`SELECT * FROM ${n}`);
+  await writePrivateFile(`safety/${label}-${Date.now()}.json`, JSON.stringify({ app: 'cafe-manager', version, exportedAt: new Date().toISOString(), tables }));
 }
 export type BackupFormat = 'json' | 'xlsx';
-export async function exportBackup(format: BackupFormat = 'json') {
-  const tables = await readAllTables(); const now = new Date(); const name = `cafe-backup-${now.toISOString().slice(0, 10)}.${format}`;
-  if (web()) {
-    const blob = format === 'json' ? new Blob([buildBackupJson(tables, now)]) : new Blob([await buildBackupXlsx(tables, now)]);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); return;
-  }
-  const f = format === 'json'
-    ? await Filesystem.writeFile({ path: name, data: buildBackupJson(tables, now), directory: Directory.Cache, encoding: Encoding.UTF8 })
-    : await Filesystem.writeFile({ path: name, data: await buildBackupXlsx(tables, now, 'base64'), directory: Directory.Cache });
-  await Share.share({ title: name, url: f.uri });
+export async function exportBackup(format: BackupFormat, lang: Lang) {
+  const tables = await readAllTables(); const now = new Date(); const settings = await loadSettings(); const name = `cafe-backup-${now.toISOString().slice(0, 10)}.${format}`;
+  if (format === 'json') return deliverFile(name, { text: buildBackupJson(tables, now, settings) });
+  return deliverFile(name, { bytes: (await buildBackupXlsx(tables, now, 'uint8array', lang, settings)) as Uint8Array });
 }
-/** خواندن و اعتبارسنجی فایل (JSON یا Excel، نسخه 1 یا 2) بدون هیچ تغییری در دیتابیس */
-export async function readBackupFile(file: File) {
+/** خواندن و اعتبارسنجی فایل (JSON یا Excel، قالب 1 تا 3) بدون هیچ تغییری در دیتابیس */
+export async function readBackupFile(file: File): Promise<Normalized> {
   const buf = new Uint8Array(await file.arrayBuffer());
   if (buf.length > 1 && buf[0] === 0x50 && buf[1] === 0x4b) return parseBackupXlsx(buf);          // «PK» = zip = xlsx
   return parseBackupJson(new TextDecoder('utf-8').decode(buf));
 }
 /** جایگزینی کامل اطلاعات با جدول‌های اعتبارسنجی‌شده؛ اتمیک: در صورت هر خطا همه‌چیز به حالت قبل برمی‌گردد */
-export async function restoreTables(tables: Tables) {
-  if (!web()) { try { await safetyCopy('pre-restore'); } catch (e: any) { throw new Error('ساخت نسخه‌ی ایمن از اطلاعات فعلی ممکن نشد؛ بازیابی انجام نشد'); } }
+export async function restoreTables(tables: Tables, settings?: Settings | null) {
+  try { await writePrivateFile(`safety/pre-restore-${Date.now()}.json`, buildBackupJson(await readAllTables(), new Date(), await loadSettings())); } catch { fail('backup.err.safetyCopy'); }
   const set: Stmt[] = [];
   for (const t of [...TABLES].reverse()) set.push({ statement: `DELETE FROM ${t.name}` });
   for (const t of TABLES) for (const r of tables[t.name]) set.push(insertStmt(t.name, r));
+  if (settings) set.push(...settingStmts(settings));
   await tx(set);
 }
 export const counts = (t: Tables) => Object.fromEntries(TABLES.map(x => [x.name, t[x.name].length]));
+export { DEFAULT_SETTINGS };

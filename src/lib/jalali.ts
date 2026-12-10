@@ -11,9 +11,6 @@ export function toJalali(gy: number, gm: number, gd: number): [number, number, n
 }
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const jStr = (d: Date) => { const [y, m, dd] = toJalali(d.getFullYear(), d.getMonth() + 1, d.getDate()); return `${y}/${p2(m)}/${p2(dd)}`; };
-export const MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-export const monthRange = (y: number, m: number): [string, string] => [`${y}/${p2(m)}/01`, `${y}/${p2(m)}/31`];
-export const faDate = (s: string) => s.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 /** تاریخ جلالی → میلادی */
 export function toGregorian(jy: number, jm: number, jd: number): [number, number, number] {
   jy += 1595;

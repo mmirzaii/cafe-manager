@@ -1,6 +1,6 @@
 // خواندن/نوشتن ساده‌ی فایل Excel (.xlsx) با JSZip — بدون وابستگی به کتابخانه‌های سنگین.
 // فقط همین نیاز پروژه را پوشش می‌دهد: چند Sheet از جنس «ردیف‌های متن/عدد»، RTL، سرستون پررنگ.
-import JSZip from 'jszip';
+import JSZip from 'jszip'; import { fail } from './errors';
 export type Cell = string | number | null;
 export interface Sheet { name: string; rows: Cell[][]; widths?: number[]; }
 
@@ -26,7 +26,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleShe
 
 export async function writeXlsx(sheets: Sheet[], out: 'base64' | 'uint8array' = 'uint8array'): Promise<any> {
   const zip = new JSZip(); const names = sheets.map(s => safeName(s.name));
-  if (new Set(names).size !== names.length) throw new Error('نام Sheetها تکراری است');
+  if (new Set(names).size !== names.length) fail('backup.err.excelDupSheets');
   zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
   zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`);
   zip.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
@@ -40,10 +40,10 @@ const attrs = (s: string) => { const o: Record<string, string> = {}; s.replace(/
 const texts = (xml: string) => { const out: string[] = []; xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').replace(/<t\b[^>]*?(?:\/>|>([\s\S]*?)<\/t>)/g, (_, t) => (out.push(unesc(t ?? '')), '')); return out.join(''); };
 
 export async function readXlsx(data: ArrayBuffer | Uint8Array): Promise<Sheet[]> {
-  let zip: JSZip; try { zip = await JSZip.loadAsync(data); } catch { throw new Error('فایل Excel معتبر نیست'); }
+  let zip: JSZip; try { zip = await JSZip.loadAsync(data); } catch { fail('backup.err.excelInvalid'); }
   const rd = async (p: string) => { const f = zip.file(p); return f ? await f.async('string') : null; };
   const wb = await rd('xl/workbook.xml'); const rels = await rd('xl/_rels/workbook.xml.rels');
-  if (!wb || !rels) throw new Error('فایل Excel معتبر نیست');
+  if (!wb || !rels) fail('backup.err.excelInvalid');
   const target: Record<string, string> = {};
   rels.replace(/<Relationship\b([^>]*?)\/?>/g, (_, a) => { const at = attrs(a); if (at.Id) target[at.Id] = at.Target; return ''; });
   const sst: string[] = []; const ssx = await rd('xl/sharedStrings.xml');
@@ -51,9 +51,9 @@ export async function readXlsx(data: ArrayBuffer | Uint8Array): Promise<Sheet[]>
   const sheets: Sheet[] = []; const list: { name: string; rid: string }[] = [];
   wb.replace(/<sheet\b([^>]*?)\/?>/g, (_, a) => { const at = attrs(a); list.push({ name: at.name, rid: at['r:id'] }); return ''; });
   for (const { name, rid } of list) {
-    let t = target[rid]; if (!t) throw new Error('فایل Excel معتبر نیست');
+    let t = target[rid]; if (!t) fail('backup.err.excelInvalid');
     t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
-    const xml = await rd(t); if (xml == null) throw new Error('فایل Excel معتبر نیست');
+    const xml = await rd(t); if (xml == null) fail('backup.err.excelInvalid');
     const rows: Cell[][] = [];
     xml.replace(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g, (_, ra, body) => {
       const rr = attrs(ra).r ? +attrs(ra).r - 1 : rows.length; const row: Cell[] = rows[rr] ?? (rows[rr] = []);

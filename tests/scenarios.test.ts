@@ -1,14 +1,13 @@
 // سناریوهای کامل مالی با دیتابیس واقعی SQLite و همان توابعی که صفحه‌ها صدا می‌زنند
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { openDb, hasSqlite } from './helpers';
-import { SCHEMA_V1 } from '../src/lib/schema'; import { buildMigration1to2 } from '../src/lib/migrate';
+import { openDb, hasSqlite, upgradeAll } from './helpers';
 import { ctxFromRows, productCostFor, CostCtx } from '../src/lib/ctx'; import { buildOrderStmts, buildItemSaveStmts, extraCost } from '../src/lib/orders';
-import { extraRateAt } from '../src/lib/pricing'; import { AGG_SQL, PRODUCT_SQL } from '../src/lib/reports'; import { jStr } from '../src/lib/jalali'; import { Spec } from '../src/lib/units';
+import { extraRateAt } from '../src/lib/pricing'; import { AGG_SQL, PRODUCT_SQL } from '../src/lib/reports'; import { isoOfTs } from '../src/lib/dates'; import { Spec } from '../src/lib/units';
 const skip = !(await hasSqlite());
 const at = (day: number, h: number, m = 0) => new Date(2026, 5, day, h, m).getTime();
 
 async function app() {
-  const d = await openDb(); await d.ddl(SCHEMA_V1); const m = await buildMigration1to2(d.q, 0); await d.ddl(m.ddl); await d.tx(m.data);
+  const d = await openDb(); await upgradeAll(d);
   const ctx = async (ts = Date.now()): Promise<CostCtx> => ctxFromRows({ ps: await d.q('SELECT * FROM products WHERE active=1'), items: await d.q('SELECT * FROM recipe_items'), ings: await d.q('SELECT id,price,qty,unit,pack_size FROM ingredients'),
     histRows: await d.q('SELECT * FROM price_history ORDER BY effective_at,id'), extras: await d.q('SELECT * FROM extras WHERE active=1') }, ts);
   const saveItem = async (kind: 'ingredient' | 'extra', id: number | null, name: string, spec: Spec, now: number) => {
@@ -96,9 +95,9 @@ test('تخفیف ۵۰٪ / ۲۰٪ / ۱۰۰٪ در یک روز: مستقل و گز
   await saveItem('ingredient', null, 'قهوه', COFFEE(500000), at(10, 8)); await addProduct('اسپرسو', 100000, [[1, 18, 'g']]);   // هزینه ۹٬۰۰۰
   const a = await placeOrder(at(10, 9), [[1, 1]], 50), b = await placeOrder(at(10, 10), [[1, 1]], 20), c = await placeOrder(at(10, 11), [[1, 1]], 100), z = await placeOrder(at(10, 12), [[1, 1]], 0);
   assert.deepEqual([a.net, b.net, c.net, z.net], [50000, 80000, 0, 100000]); assert.deepEqual([a.cost, b.cost, c.cost, z.cost], [9000, 9000, 9000, 9000]);
-  const [row] = await d.q(AGG_SQL, [jStr(new Date(at(10, 1))), jStr(new Date(at(10, 23)))]);
+  const [row] = await d.q(AGG_SQL, [isoOfTs(at(10, 1)), isoOfTs(at(10, 23))]);
   assert.equal(row.n, 4); assert.equal(row.rev, 230000); assert.equal(row.cost, 36000); assert.equal(row.disc, 50000 + 20000 + 100000); assert.equal(row.rev - row.cost, 194000);
-  const [p] = await d.q(PRODUCT_SQL, [jStr(new Date(at(10, 1))), jStr(new Date(at(10, 23)))]); assert.equal(p.rev, 230000); assert.equal(p.profit, 230000 - 36000);
+  const [p] = await d.q(PRODUCT_SQL, [isoOfTs(at(10, 1)), isoOfTs(at(10, 23))]); assert.equal(p.rev, 230000); assert.equal(p.profit, 230000 - 36000);
   // ویرایش تخفیف یک سفارش روی بقیه اثر ندارد
   await placeOrder(at(10, 9), [[1, 1]], 10, [], a.id); assert.equal((await d.q('SELECT net FROM orders WHERE id=?', [a.id]))[0].net, 90000);
   assert.equal((await d.q('SELECT net FROM orders WHERE id=?', [b.id]))[0].net, 80000);
@@ -115,4 +114,24 @@ test('ذخیره‌ی سفارش اتمیک است: خطا وسط کار، چی�
   await assert.rejects(d.tx(r.stmts));
   assert.deepEqual(await d.q('SELECT qty,sell_price FROM order_items WHERE order_id=?', [o.id]), [{ qty: 1, sell_price: 100000 }]);
   assert.equal(extraCost({ rate: 2000, qty: 2 }), 4000);
+});
+
+test('سناریوی نسخه 1.2.0: شیر ساعت ۹ ← ۸۰٬۰۰۰، ساعت ۱۴ ← ۱۰۰٬۰۰۰ (سفارش قبل/بعد/دقیقاً هم‌زمان، ویرایش، گزارش)', { skip }, async () => {
+  const { d, saveItem, addProduct, placeOrder, ctx } = await app();
+  await saveItem('ingredient', null, 'شیر', { price: 80000, qty: 1, unit: 'L' }, at(10, 9, 0)); await addProduct('لاته', 150000, [[1, 200, 'ml']]);     // هزینه: ۱۶٬۰۰۰ → ۲۰٬۰۰۰
+  const o9 = await placeOrder(at(10, 9, 30), [[1, 2]]); assert.equal(o9.cost, 32000);
+  await saveItem('ingredient', 1, 'شیر', { price: 100000, qty: 1, unit: 'L' }, at(10, 14, 0));
+  const o1359 = await placeOrder(at(10, 13, 59), [[1, 1]]), o1400 = await placeOrder(at(10, 14, 0), [[1, 1]]), o15 = await placeOrder(at(10, 15, 0), [[1, 3]]);
+  assert.deepEqual([o1359.cost, o1400.cost, o15.cost], [16000, 20000, 60000]);            // لحظه‌ی دقیق تغییر ← قیمت جدید
+  // ویرایش سفارش ساعت ۹ در «فردا»: تعداد ۲ ← ۵ با قیمت زمان خود سفارش (۸۰٬۰۰۰)
+  const [it] = await d.q('SELECT * FROM order_items WHERE order_id=?', [o9.id]); const c = await ctx();
+  const r = buildOrderStmts({ id: o9.id, isNew: false, ts: at(10, 9, 30), pct: 0, rows: [{ product_id: it.product_id, name: it.product_name, price: it.sell_price, cost: it.unit_cost, qty: 5 }], extras: [] }); await d.tx(r.stmts);
+  assert.equal((await d.q('SELECT cost FROM orders WHERE id=?', [o9.id]))[0].cost, 80000); assert.equal(c.products[0].calc, 20000);   // قیمت امروز ۲۰٬۰۰۰ است، ولی ویرایش با ۱۶٬۰۰۰ حساب شد
+  // گزارش روز: هزینه‌ها از snapshot سفارش‌ها (نه قیمت امروز)؛ سود و حاشیه تاریخی
+  const [row] = await d.q(AGG_SQL, [isoOfTs(at(10, 1)), isoOfTs(at(10, 23))]);
+  assert.equal(row.cost, 80000 + 16000 + 20000 + 60000); assert.equal(row.rev, (5 + 1 + 1 + 3) * 150000); assert.equal(row.rev - row.cost, 1500000 - 176000);
+  // تغییر قیمت دوباره‌ی امروز، سفارش‌های ثبت‌شده را عوض نمی‌کند
+  await saveItem('ingredient', 1, 'شیر', { price: 500000, qty: 1, unit: 'L' }, at(10, 18, 0));
+  const [row2] = await d.q(AGG_SQL, [isoOfTs(at(10, 1)), isoOfTs(at(10, 23))]); assert.equal(row2.cost, row.cost);
+  const hist = await d.q("SELECT price FROM price_history WHERE item_type='ingredient' AND item_id=1 ORDER BY effective_at"); assert.deepEqual(hist.map((h: any) => h.price), [80000, 100000, 500000]);
 });

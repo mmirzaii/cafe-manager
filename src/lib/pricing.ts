@@ -1,5 +1,5 @@
 // منطق خالص قیمت‌گذاری: تاریخچه قیمت، هزینه محصول در یک لحظه، جمع سفارش (بدون وابستگی به دیتابیس/React)
-import { Spec, U, lineCost, unitRate } from './units';
+import { Spec, U, lineCost, unitRate } from './units'; import { fail } from './errors';
 
 export interface Hist extends Spec { effective_at: number; id?: number; }
 
@@ -44,7 +44,7 @@ export interface TotalsIn { items: { qty: number; sell_price: number; unit_cost:
 export const validPct = (p: any) => typeof p === 'number' && Number.isInteger(p) && p >= 0 && p <= 100;
 /** مبلغ اولیه، تخفیف، مبلغ نهایی، هزینه و سود یک سفارش (همه صحیح، گرد‌شده به تومان). هزینه از تخفیف تأثیر نمی‌گیرد */
 export function orderTotals(o: TotalsIn) {
-  if (!validPct(o.discount_pct)) throw new Error('درصد تخفیف باید عدد صحیح بین ۰ تا ۱۰۰ باشد');
+  if (!validPct(o.discount_pct)) fail('order.err.pct');
   const gross = o.items.reduce((t, i) => t + i.qty * i.sell_price, 0);
   const discount_amt = Math.round((gross * o.discount_pct) / 100);
   const net = gross - discount_amt;
