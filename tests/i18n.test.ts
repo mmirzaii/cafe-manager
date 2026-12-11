@@ -20,7 +20,7 @@ test('متن انگلیسی هیچ حرف فارسی ندارد (جز نام ز�
 });
 test('هیچ متن فارسی‌ای بیرون از src/i18n در کد نیست (رشته‌ها و JSX)', () => {
   const bad: string[] = [];
-  for (const f of files('src')) { if (f.includes('/i18n/')) continue; const m = strip(readFileSync(f, 'utf8')).match(PERSIAN_LETTERS); if (m) bad.push(f); }
+  for (const f of files('src')) { if (f.replace(/\\/g, '/').includes('/i18n/')) continue; const m = strip(readFileSync(f, 'utf8')).match(PERSIAN_LETTERS); if (m) bad.push(f); }
   assert.deepEqual(bad, []);
 });
 test('هر کلید ترجمه‌ای که در کد استفاده شده تعریف شده است', () => {
