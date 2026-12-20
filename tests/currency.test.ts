@@ -1,6 +1,6 @@
 ﻿import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs'; import { join } from 'node:path';
 import { CURRENCIES, DEFAULT_CURRENCY, LEGACY_CURRENCY, isCurrency, currencyOf, symbolOf, withCurrency, stripIsolates, CurrencyCode } from '../src/lib/currency';
-import { money, nf } from '../src/lib/fmt'; import { setLang, setCurrency, t, TKey } from '../src/i18n'; import { fa } from '../src/i18n/fa'; import { en } from '../src/i18n/en';
+import { money, nf } from '../src/lib/fmt'; import { enDigits } from '../src/lib/fmt'; import { roundTo } from '../src/lib/precision'; import { setLang, setCurrency, t, TKey } from '../src/i18n'; import { fa } from '../src/i18n/fa'; import { en } from '../src/i18n/en';
 import { parseBackupJson, parseBackupXlsx, buildBackupJson, buildBackupXlsx, normalizeBackup, TABLES, Tables, validateTables } from '../src/lib/backup'; import { Settings, restoredSettingStmts, settingsFromRows, SETTINGS_SELECT, SETTINGS_PARAMS } from '../src/lib/settings';
 import { openDb, hasSqlite, freshV3, upgradeAll } from './helpers'; import { build110 } from './fixtures/db110'; import { insertStmt } from '../src/lib/migrate'; import { readXlsx, writeXlsx } from '../src/lib/xlsx';
 const skip = !(await hasSqlite());
@@ -22,19 +22,21 @@ test('قالب نمایش هر ارز (انگلیسی)', () => {
   const f = (c: CurrencyCode) => stripIsolates(withCurrency('1,234', c, 'en'));
   assert.deepEqual(CURRENCIES.map(c => f(c.code)), ['$1,234', '€1,234', '£1,234', '1,234 Toman', '1,234 د.إ', '₺1,234', 'C$1,234', 'A$1,234', 'CHF 1,234', '¥1,234']);
 });
-test('قالب نمایش (فارسی): تومان «تومان» است و رقم‌ها فارسی', () => {
+test('قالب نمایش (فارسی): تومان «تومان» و رقم‌ها فارسی؛ دلار با دو رقم اعشار', () => {
   setLang('fa'); setCurrency('IRT'); assert.equal(stripIsolates(money(1234567)), '۱٬۲۳۴٬۵۶۷ تومان');
-  setCurrency('USD'); assert.equal(stripIsolates(money(1234)), '$۱٬۲۳۴'); assert.equal(stripIsolates(money(0)), '$۰');
-  const neg = stripIsolates(money(-1234)); assert.ok(neg.includes('$') && neg.indexOf('$') < neg.search(/[۰-۹]/), neg);       // علامت منفی (هر نویسه‌ای که fa-IR بدهد) و نماد قبل از رقم‌ها
+  setCurrency('USD'); assert.equal(stripIsolates(money(1234)), '$۱٬۲۳۴٫۰۰'); assert.equal(stripIsolates(money(0)), '$۰٫۰۰'); assert.equal(stripIsolates(money(0.1)), '$۰٫۱۰');
+  const neg = stripIsolates(money(-1234)); assert.ok(neg.includes('$') && neg.indexOf('$') < neg.search(/[۰-۹]/), neg);
   setLang('en'); setCurrency('USD');
 });
-test('مبلغ منفی: علامت قبل از نماد', () => { setLang('en'); setCurrency('USD'); assert.equal(stripIsolates(money(-1234)), '-$1,234'); setCurrency('IRT'); assert.equal(stripIsolates(money(-1234)), '-1,234 Toman'); setCurrency('CHF'); assert.equal(stripIsolates(money(-5)), '-CHF 5'); setCurrency('USD'); });
-test('انتخاب ارز فقط نماد را عوض می‌کند؛ عدد دقیقاً همان است (همه‌ی ارزها، هر دو زبان)', () => {
-  const samples = [0, 1, 7, 999, 1000, 12345, 1234567, 100000000, -2500, 4409, 0.4, 2.6];
+test('مبلغ منفی: علامت قبل از نماد', () => { setLang('en'); setCurrency('USD'); assert.equal(stripIsolates(money(-1234)), '-$1,234.00'); setCurrency('IRT'); assert.equal(stripIsolates(money(-1234)), '-1,234 Toman'); setCurrency('CHF'); assert.equal(stripIsolates(money(-5)), '-CHF 5.00'); setCurrency('JPY'); assert.equal(stripIsolates(money(-5)), '-¥5'); setCurrency('USD'); });
+test('انتخاب ارز فقط نماد/رقم اعشار نمایش را عوض می‌کند؛ مقدار همان است (همه‌ی ارزها، هر دو زبان)', () => {
+  const samples = [0, 1, 7, 999, 1000, 12345, 1234567, 100000000, 2500, 4409, 0.4, 2.6, 0.1, 19.99];
   for (const lang of ['en', 'fa'] as const) { setLang(lang);
-    for (const n of samples) { const digitsOf = (s: string) => stripIsolates(s).replace(/[^0-9۰-۹]/g, ''); const base = digitsOf(nf(n)); const seen = new Set<string>();
-      for (const c of CURRENCIES) { setCurrency(c.code); const m = money(n); assert.equal(digitsOf(m), base, `${lang} ${c.code} ${n}`); seen.add(stripIsolates(m)); }
-      assert.equal(seen.size, CURRENCIES.length, 'نمادها متمایزند'); } }
+    for (const n of samples) {
+      const digitsOf = (s: string) => enDigits(stripIsolates(s)).replace(/[^0-9]/g, '');
+      for (const c of CURRENCIES) { setCurrency(c.code); const dp = c.decimals; const want = dp === 0 ? String(Math.round(n)) : roundTo(n, dp).toFixed(dp).replace('.', '');
+        assert.equal(digitsOf(money(n)), want, `${lang} ${c.code} ${n}`); }
+      const seen = new Set<string>(); for (const c of CURRENCIES) { setCurrency(c.code); seen.add(stripIsolates(money(n))); } assert.equal(seen.size, CURRENCIES.length, 'نمادها متمایزند'); } }
   setLang('en'); setCurrency('USD');
 });
 test('برچسب {currency} در متن‌ها خودکار نماد ارز انتخابی است', () => {

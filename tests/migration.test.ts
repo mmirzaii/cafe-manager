@@ -90,7 +90,7 @@ test('JSON نسخه 2: خروجی ← بازیابی ← خروجی، بدون �
   const { tables, sourceVersion } = parseBackupJson(json1); assert.equal(sourceVersion, 4);
   const b = await freshV2(); await restore(b, tables);
   assert.equal(buildBackupJson(await readAll(b.q), new Date('2026-05-02T00:00:00Z')), json1);
-  assert.deepEqual(JSON.parse(json1).version, 4); assert.equal(JSON.parse(json1).appVersion, '1.2.1');
+  assert.deepEqual(JSON.parse(json1).version, 4); assert.equal(JSON.parse(json1).appVersion, '1.2.2');
 });
 test('Excel: خروجی ← بازیابی ← یکسان با JSON', { skip }, async () => {
   const a = await v1Db(); await migrate(a);

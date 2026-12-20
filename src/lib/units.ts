@@ -3,6 +3,7 @@
 // ضریب‌های امپریال دقیق‌اند (تعریف بین‌المللی): 1 lb = 453.59237 g  و  1 oz = 28.349523125 g (= 453.59237 / 16)
 // اونس این‌جا «اونس وزنی» است، نه اونس مایع (fl oz) که جزو این برنامه نیست.
 // حجم: 1 لیتر = 1000 میلی‌لیتر ؛ شمارشی: بسته → عدد (به اندازه «تعداد داخل بسته») ، عدد مستقل و بدون زیرمجموعه
+import { roundTo } from './precision';
 export const LB_IN_G = 453.59237, OZ_IN_G = 28.349523125;
 export const UNITS = {
   kg: { g: 'm', f: 1000, sys: 'metric' }, g: { g: 'm', f: 1, sys: 'metric' },
@@ -45,4 +46,5 @@ function parts(s: Spec, useUnit: U): { base: number; f: number } | null {
 export const unitRate = (s: Spec, useUnit: U): number | null => { const p = parts(s, useUnit); return p ? p.base * p.f : null; };
 /** قیمت هر کوچک‌ترین واحد (گرم / میلی‌لیتر / عدد) */
 export const costPerBase = (s: Spec): number | null => unitRate(s, baseUnit(s.unit));
-export const lineCost = (s: Spec, qty: number, u: U): number | null => { const p = parts(s, u); return p ? Math.round(p.base * qty * p.f) : null; };
+/** هزینه‌ی مصرف؛ به dp رقم اعشار پول گرد می‌شود (پیش‌فرض ۰ = صحیح مثل قبل). dp فقط به پول مربوط است نه مقدار/تبدیل واحد */
+export const lineCost = (s: Spec, qty: number, u: U, dp = 0): number | null => { const p = parts(s, u); return p ? roundTo(p.base * qty * p.f, dp) : null; };

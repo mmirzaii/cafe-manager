@@ -17,7 +17,7 @@ function sheetXml(sh: Sheet) {
   const rows = sh.rows.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
     const ref = colName(ci) + (ri + 1);
     if (v === null || v === undefined || v === '') return '';
-    if (typeof v === 'number') return Number.isFinite(v) ? `<c r="${ref}" s="2"><v>${v}</v></c>` : '';
+    if (typeof v === 'number') return Number.isFinite(v) ? `<c r="${ref}"${Number.isInteger(v) ? ' s="2"' : ''}><v>${v}</v></c>` : '';   // سبک «0» فقط برای صحیح‌ها؛ اعشاری‌ها گرد نمایش داده نشوند
     return `<c r="${ref}" t="inlineStr"${ri === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
   }).join('') + '</row>').join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${NS}"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols ? `<cols>${cols}</cols>` : ''}<sheetData>${rows}</sheetData></worksheet>`;

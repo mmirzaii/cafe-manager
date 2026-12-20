@@ -2,7 +2,7 @@
 // نسخه‌های قالب: 1 = برنامه 1.0.0 ، 2 = برنامه 1.1.0 ، 3 = برنامه 1.2.0 (ستون orders.day + تنظیمات زبان/تقویم) ، 4 = برنامه 1.2.1 (واحد پول در تنظیمات)
 import { isUnit, compatible, validPackSize, U } from './units';
 import { legacyOrders, seedHistory, dedupeHistory } from './convert';
-import { validPct } from './pricing';
+import { validPct } from './pricing'; import { matchesRounding } from './precision';
 import { num } from './fmt';
 import { isValidIso, jalaliStrToIso, isoOfTs, isoToJalaliStr, clockOf } from './dates';
 import { readXlsx, writeXlsx, Sheet } from './xlsx';
@@ -17,18 +17,18 @@ type T = 'int' | 'real' | 'text';
 /** [کلید ستون، نوع، nullable، از کدام نسخه‌ی قالب وجود دارد] */
 type Col = [key: string, type: T, nullable: boolean, since?: number];
 const c = (key: string, type: T, nullable = false, since?: number): Col => [key, type, nullable, since];
-const ITEM_COLS: Col[] = [c('id', 'int'), c('name', 'text'), c('price', 'int'), c('qty', 'real'), c('unit', 'text'), c('pack_size', 'int', true), c('active', 'int')];
+const ITEM_COLS: Col[] = [c('id', 'int'), c('name', 'text'), c('price', 'real'), c('qty', 'real'), c('unit', 'text'), c('pack_size', 'int', true), c('active', 'int')];
 /** جدول‌ها و ستون‌های قالب 3 (ترتیب مهم است: والدها قبل از فرزندها) */
 export const TABLES: { name: string; cols: Col[] }[] = [
   { name: 'ingredients', cols: ITEM_COLS },
   { name: 'extras', cols: ITEM_COLS },
-  { name: 'price_history', cols: [c('id', 'int'), c('item_type', 'text'), c('item_id', 'int'), c('price', 'int'), c('qty', 'real'), c('unit', 'text'), c('pack_size', 'int', true), c('effective_at', 'int')] },
-  { name: 'products', cols: [c('id', 'int'), c('name', 'text'), c('sell_price', 'int'), c('cost_override', 'int', true), c('active', 'int')] },
+  { name: 'price_history', cols: [c('id', 'int'), c('item_type', 'text'), c('item_id', 'int'), c('price', 'real'), c('qty', 'real'), c('unit', 'text'), c('pack_size', 'int', true), c('effective_at', 'int')] },
+  { name: 'products', cols: [c('id', 'int'), c('name', 'text'), c('sell_price', 'real'), c('cost_override', 'real', true), c('active', 'int')] },
   { name: 'recipe_items', cols: [c('id', 'int'), c('product_id', 'int'), c('ingredient_id', 'int'), c('qty', 'real'), c('unit', 'text')] },
-  { name: 'orders', cols: [c('id', 'int'), c('ts', 'int'), c('date', 'text'), c('day', 'text', false, 3), c('discount_pct', 'int'), c('gross', 'int'), c('discount_amt', 'int'), c('net', 'int'), c('cost', 'int'), c('legacy', 'int')] },
-  { name: 'order_items', cols: [c('id', 'int'), c('order_id', 'int'), c('product_id', 'int', true), c('product_name', 'text'), c('sell_price', 'int'), c('unit_cost', 'int'), c('qty', 'int')] },
-  { name: 'order_extras', cols: [c('id', 'int'), c('order_id', 'int'), c('extra_id', 'int', true), c('extra_name', 'text'), c('qty', 'real'), c('unit', 'text'), c('rate', 'real'), c('cost', 'int')] },
-  { name: 'expenses', cols: [c('id', 'int'), c('date', 'text'), c('title', 'text', true), c('amount', 'int')] },
+  { name: 'orders', cols: [c('id', 'int'), c('ts', 'int'), c('date', 'text'), c('day', 'text', false, 3), c('discount_pct', 'int'), c('gross', 'real'), c('discount_amt', 'real'), c('net', 'real'), c('cost', 'real'), c('legacy', 'int')] },
+  { name: 'order_items', cols: [c('id', 'int'), c('order_id', 'int'), c('product_id', 'int', true), c('product_name', 'text'), c('sell_price', 'real'), c('unit_cost', 'real'), c('qty', 'int')] },
+  { name: 'order_extras', cols: [c('id', 'int'), c('order_id', 'int'), c('extra_id', 'int', true), c('extra_name', 'text'), c('qty', 'real'), c('unit', 'text'), c('rate', 'real'), c('cost', 'real')] },
+  { name: 'expenses', cols: [c('id', 'int'), c('date', 'text'), c('title', 'text', true), c('amount', 'real')] },
 ];
 export type Tables = Record<string, any[]>;
 /** تنظیماتی که در پشتیبان بوده و هنگام بازیابی اعمال می‌شود (فقط موارد معتبر؛ بقیه دست‌نخورده می‌ماند) */
@@ -107,7 +107,8 @@ export function validateTables(input: Tables): Tables {
     if (!validPct(o.discount_pct)) fail('backup.err.orderPct', P);
     if (o.ts < 0 || !isValidIso(o.day) || (o.legacy !== 0 && o.legacy !== 1)) fail('backup.err.orderTime', P);
     if (o.date !== isoToJalaliStr(o.day)) fail('backup.err.orderDayMismatch', P);
-    if (o.gross !== s.gross || o.discount_amt !== Math.round((o.gross * o.discount_pct) / 100) || o.net !== o.gross - o.discount_amt || o.cost !== s.cost) fail('backup.err.orderTotals', P);
+    // مبلغ‌ها ممکن است اعشاری باشند (ارزهای اعشاری): هر مقدار باید گردشده‌ی مقدار دقیقِ اقلامش باشد (نه لزوماً صحیح)
+    if (!matchesRounding(o.gross, s.gross) || !matchesRounding(o.discount_amt, (o.gross * o.discount_pct) / 100) || !matchesRounding(o.net, o.gross - o.discount_amt) || !matchesRounding(o.cost, s.cost)) fail('backup.err.orderTotals', P);
   });
   return out;
 }

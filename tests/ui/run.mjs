@@ -18,6 +18,9 @@ const click = async (t, sel = 'button, [role=tab]', nth = 0) => { const ok = awa
 const tab = i => page.evaluate(i => document.querySelectorAll('nav button')[i].click(), i).then(() => new Promise(r => setTimeout(r, 250)));
 const typeIn = async (sel, v) => { await page.$eval(sel, e => { e.focus(); e.select(); }); await page.keyboard.press('Backspace'); await page.type(sel, v); };
 const settle = () => new Promise(r => setTimeout(r, 300));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** انتخاب واحد با انتخاب‌گر اختصاصی: nامین دکمه‌ی واحد در بالاترین پنجره ← گزینه */
+const pickUnit = async (idx, unit) => { await page.evaluate(i => [...document.querySelectorAll('[role=dialog]')].at(-1).querySelectorAll('[data-testid=unit-trigger]')[i].click(), idx); await settle(); await page.click(`[data-unit-option="${unit}"]`); await settle(); };
 const state = () => page.evaluate(() => ({ dir: document.documentElement.dir, lang: document.documentElement.lang, font: getComputedStyle(document.body).fontFamily.split(',')[0] }));
 /** متن صفحه به‌جز نام داده‌های کاربر (مواد، محصول‌ها…) */
 const uiText = async () => { // نام زبان فارسی به خط خودش («فارسی») عمداً در هر دو زبان یکی است
@@ -121,20 +124,20 @@ console.log('\n■ سناریو ۵: جریان کامل در انگلیسی/می
 await open(); await page.evaluate(() => document.querySelector('header button').click()); await click('English', '[role=tab]'); await click('Gregorian', '[role=tab]'); await settle();
 await tab(1); await click('New ingredient', 'button'); await page.type('[role=dialog] input.inp', 'Milk'); const nums = '[role=dialog] input[inputmode]';
 await page.type(nums, '80000'); let shown = await page.$eval(nums, e => e.value); check('thousands separator while typing (80000 → 80,000)', shown === '80,000', shown);
-await page.evaluate(() => { const i = document.querySelectorAll('[role=dialog] input[inputmode]'); i[1].focus(); }); await page.keyboard.type('1'); await page.select('[role=dialog] select', 'L'); await click('Save', 'button'); await settle();
+await page.evaluate(() => { const i = document.querySelectorAll('[role=dialog] input[inputmode]'); i[1].focus(); }); await page.keyboard.type('1'); await pickUnit(0, 'L'); await click('Save', 'button'); await settle();
 // caret edit in the middle
 await click('Milk', 'button.card'); await settle(); await page.$eval(nums, e => { e.focus(); e.setSelectionRange(2, 2); }); await page.keyboard.type('5'); shown = await page.$eval(nums, e => e.value); check('typing in the middle keeps formatting (caret after 80: 80,000 → 805,000)', shown === '805,000', shown);
 await page.keyboard.press('Home'); for (let i = 0; i < 2; i++) await page.keyboard.press('Delete'); shown = await page.$eval(nums, e => e.value); await page.keyboard.press('Escape'); await settle();
 await click('Extras', '[role=tab]'); await click('New extra', 'button'); await page.type('[role=dialog] input.inp', 'Cup'); await page.type(nums, '200000'); await page.evaluate(() => document.querySelectorAll('[role=dialog] input[inputmode]')[1].focus()); await page.keyboard.type('1');
-await page.select('[role=dialog] select', 'pack'); await settle(); await page.type('[role=dialog] input[placeholder="e.g. 100"]', '100'); t = await text();
-check('pack size field shown only for "Pack" and live price per piece = 2,000', t.includes('Pieces in each pack') && /Price per piece\s*\$2,000/.test(t.replace(/\n/g, ' ')), t.slice(-300));
+await pickUnit(0, 'pack'); await page.type('[role=dialog] input[placeholder="e.g. 100"]', '100'); t = await text();
+check('pack size field shown only for "Pack" and live price per piece = 2,000', t.includes('Pieces in each pack') && /Price per piece\s*\$2,000\.00/.test(t.replace(/\n/g, ' ')), t.slice(-300));
 await click('Save', 'button'); await settle();
-await page.evaluate(() => document.querySelectorAll('nav button')[1].click()); await click('Extras', '[role=tab]'); await click('Cup', 'button.card'); await settle(); await page.select('[role=dialog] select', 'kg'); t = await text(); check('pack-size field hidden for other units', !t.includes('Pieces in each pack')); await page.keyboard.press('Escape'); await settle();
+await page.evaluate(() => document.querySelectorAll('nav button')[1].click()); await click('Extras', '[role=tab]'); await click('Cup', 'button.card'); await settle(); await pickUnit(0, 'kg'); t = await text(); check('pack-size field hidden for other units', !t.includes('Pieces in each pack')); await page.keyboard.press('Escape'); await settle();
 await tab(2); await click('New product', 'button'); await page.type('[role=dialog] input.inp', 'Latte'); await typeIn('[role=dialog] input[inputmode]', '150000'); await click('+ Add ingredient', 'button'); await click('Milk', 'button.card'); await settle();
-await page.type('[role=dialog] input[aria-label="Quantity"]', '200'); await page.select('[role=dialog] select[aria-label="Unit"]', 'ml'); await click('Save', 'button'); await settle();
-check('product cost line is in dollars: 200 ml × $80,000/L = $16,000', (await text()).includes('Cost $16,000'), (await text()).slice(0, 200));
+await page.type('[role=dialog] input[aria-label="Quantity"]', '200'); await pickUnit(0, 'ml'); await click('Save', 'button'); await settle();
+check('product cost line is in dollars: 200 ml × $80,000/L = $16,000', (await text()).includes('Cost $16,000.00'), (await text()).slice(0, 200));
 await tab(3); await click('New order', 'button'); await settle(); await click('Increase Latte', 'button'); await click('Increase Latte', 'button'); await click('+ Cup', 'button'); await click('+ Cup', 'button'); await click('20%', 'button');
-t = (await text()).replace(/\n/g, ' '); check('order totals in dollars: subtotal $300,000, discount 20% = $60,000, total $240,000, cost $32,000+$4,000', /Subtotal\s*\$300,000/.test(t) && /Discount \(20%\)\s*−\$60,000/.test(t) && /Total\s*\$240,000/.test(t) && /Cost \(including extras\)\s*\$36,000/.test(t), t.slice(-400));
+t = (await text()).replace(/\n/g, ' '); check('order totals in dollars: subtotal $300,000, discount 20% = $60,000, total $240,000, cost $32,000+$4,000', /Subtotal\s*\$300,000\.00/.test(t) && /Discount \(20%\)\s*−\$60,000\.00/.test(t) && /Total\s*\$240,000\.00/.test(t) && /Cost \(including extras\)\s*\$36,000\.00/.test(t), t.slice(-400));
 await click('Save order', 'button'); await settle(); const o1 = (await sql('SELECT * FROM orders'))[0]; check('order saved: net 240000, cost 36000, day = today (ISO)', o1.net === 240000 && o1.cost === 36000 && /^\d{4}-\d{2}-\d{2}$/.test(o1.day) && o1.day === new Date().toLocaleDateString('sv'), JSON.stringify(o1));
 // تغییر قیمت شیر و ویرایش سفارش قبلی
 await tab(1); await click('Milk', 'button.card'); await typeIn('[role=dialog] input[inputmode]', '100000'); await click('Save', 'button'); await settle();
@@ -185,7 +188,7 @@ await page.evaluate(() => document.querySelector('header button').click()); awai
 console.log('\n■ سناریو ۵پ: واحد پول (فقط نمایشی؛ هیچ عددی تغییر نمی‌کند)');
 const pickCur = async c => { await page.$eval(`[data-currency="${c}"]`, e => e.scrollIntoView({ block: 'center' })); await page.click(`[data-currency="${c}"]`); };
 const SYM = { USD: '$', EUR: '€', GBP: '£', IRT: 'Toman', AED: 'د.إ', TRY: '₺', CAD: 'C$', AUD: 'A$', CHF: 'CHF', JPY: '¥' };
-const digitsOf = x => x.replace(/[^0-9]/g, '');
+const digitsOf = x => x.replace(/\.[0-9]+/g, '').replace(/[^0-9]/g, '');   // رقم‌های اعشار نمایشی ارز (۲ رقم برای دلار…) جزو مقایسه نیست
 const SCREENS = [[0, 'Dashboard'], [1, 'Ingredients'], [2, 'Menu'], [3, 'Sales'], [4, 'Reports']];
 const screenText = async i => { await tab(i); await settle(); return (await text()).split('Cafe Manager')[1] ?? ''; };
 const dataSnap = async () => JSON.stringify(await Promise.all(['ingredients', 'extras', 'price_history', 'products', 'recipe_items', 'orders', 'order_items', 'order_extras'].map(t => sql(`SELECT * FROM ${t} ORDER BY id`))));
@@ -207,8 +210,91 @@ await page.evaluate(() => document.querySelector('header button').click()); awai
 await pickCur('USD'); await page.evaluate(() => document.querySelector('header button').click()); await tab(1); await settle(); t = await text(); check('Persian + USD: $ with Persian digits', /\$[۰-۹]/.test(t));
 await page.evaluate(() => document.querySelector('header button').click()); await click('English', '[role=tab]'); await page.evaluate(() => document.querySelector('header button').click()); await settle();
 
+console.log('\n■ سناریو ۵ت: انتخاب‌گر واحد اختصاصی (بدون select بومی)');
+const UNIT_ORDER = ['kg', 'g', 'lb', 'oz', 'L', 'ml', 'pack', 'piece'];
+const optionIds = () => page.$$eval('[data-unit-option]', e => e.map(x => x.getAttribute('data-unit-option')));
+await tab(1); await settle(); await click('New ingredient', 'button'); await settle();
+check('no native select/option element anywhere in the ingredient form', (await page.$('select')) === null && (await page.$('option')) === null);
+check('default unit shows as a custom button (Gram)', (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'Gram');
+await page.click('[role=dialog] [data-testid=unit-trigger]'); await settle(); check('opens the in-app picker (second dialog) with all 8 existing units in order', (await dlgCount()) === 2 && JSON.stringify(await optionIds()) === JSON.stringify(UNIT_ORDER), JSON.stringify(await optionIds()));
+check('current unit is marked selected (aria-checked)', (await page.$eval('[data-unit-option="g"]', e => e.getAttribute('aria-checked'))) === 'true');
+await page.click('[data-unit-option="lb"]'); await settle(); check('selecting a unit applies it and closes only the picker', (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'Pound' && (await dlgCount()) === 1);
+await page.click('[role=dialog] [data-testid=unit-trigger]'); await settle(); await click('Cancel', '[role=dialog] button'); await settle(); check('cancel keeps the unit unchanged', (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'Pound' && (await dlgCount()) === 1);
+await page.click('[role=dialog] [data-testid=unit-trigger]'); await settle(); await page.keyboard.press('Escape'); await settle(); check('Escape closes only the picker (form stays open)', (await dlgCount()) === 1 && (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'Pound');
+await page.type('[role=dialog] input.inp', 'Flour'); await page.type('[role=dialog] input[inputmode]', '8.25'); await page.evaluate(() => document.querySelectorAll('[role=dialog] input[inputmode]')[1].focus()); await page.keyboard.type('5'); await click('Save', 'button'); await settle();
+const fl = (await sql("SELECT * FROM ingredients WHERE name='Flour'"))[0]; check('saving stores the stable unit id (lb) and decimal price', fl.unit === 'lb' && fl.price === 8.25 && fl.qty === 5, JSON.stringify(fl));
+await click('Flour', 'button.card'); await settle(); check('reopening shows the saved unit', (await page.$eval('[role=dialog] [data-testid=unit-trigger]', e => e.getAttribute('data-unit'))) === 'lb' && (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'Pound'); await page.keyboard.press('Escape'); await settle();
+// دستور پخت و موارد جانبی: فقط واحدهای سازگار
+await tab(2); await settle(); await click('Latte', 'button.card'); await settle(); await page.evaluate(() => document.querySelector('[role=dialog] [data-testid=unit-trigger]').click()); await settle();
+check('recipe row: milk (liter) offers only Liter/Milliliter', JSON.stringify(await optionIds()) === JSON.stringify(['L', 'ml']), JSON.stringify(await optionIds())); await page.keyboard.press('Escape'); await settle();
+await click('+ Add ingredient', 'button'); await click('Flour', 'button.card'); await settle(); const nTrig = await page.$$eval('[role=dialog] [data-testid=unit-trigger]', e => e.length);
+await page.evaluate(n => [...document.querySelectorAll('[role=dialog]')].at(-1).querySelectorAll('[data-testid=unit-trigger]')[n - 1].click(), nTrig); await settle(); check('recipe row: flour (pound) offers all weight units (kg, g, lb, oz)', JSON.stringify(await optionIds()) === JSON.stringify(['kg', 'g', 'lb', 'oz']), JSON.stringify(await optionIds()));
+await page.keyboard.press('Escape'); await settle(); await page.keyboard.press('Escape'); await settle();
+await tab(3); await click('New order', 'button'); await settle(); await click('+ Cup', 'button'); await settle(); await page.evaluate(() => [...document.querySelectorAll('[role=dialog]')].at(-1).querySelector('[data-testid=unit-trigger]').click()); await settle();
+check('order extras row: cups (pack with pack size) offer Pack/Piece', JSON.stringify(await optionIds()) === JSON.stringify(['pack', 'piece']), JSON.stringify(await optionIds())); await page.keyboard.press('Escape'); await settle(); await page.keyboard.press('Escape'); await settle();
+// فارسی / RTL
+await page.evaluate(() => document.querySelector('header button').click()); await click('فارسی', '[role=tab]'); await page.evaluate(() => document.querySelector('header button').click()); await settle();
+await tab(1); await settle(); await click('Flour', 'button.card'); await settle(); await page.click('[role=dialog] [data-testid=unit-trigger]'); await settle();
+const faLabels = await page.$$eval('[data-unit-option]', e => e.map(x => x.querySelector('span').innerText)); const rtl = await page.evaluate(() => getComputedStyle([...document.querySelectorAll('[role=dialog]')].at(-1)).direction);
+check('Persian: unit names (کیلوگرم گرم پوند اونس لیتر میلی‌لیتر بسته عدد), RTL layout', JSON.stringify(faLabels) === JSON.stringify(['کیلوگرم', 'گرم', 'پوند', 'اونس', 'لیتر', 'میلی‌لیتر', 'بسته', 'عدد']) && rtl === 'rtl', JSON.stringify(faLabels) + rtl);
+await page.keyboard.press('Escape'); await settle(); check('Persian: the stored unit is shown as پوند', (await trig('[role=dialog] [data-testid=unit-trigger]')) === 'پوند'); await page.keyboard.press('Escape'); await settle();
+await page.evaluate(() => document.querySelector('header button').click()); await click('English', '[role=tab]'); await page.evaluate(() => document.querySelector('header button').click()); await settle();
+
+console.log('\n■ سناریو ۵ث: دقت اعشاری ارز (دلار اعشاری، تومان صحیح؛ نمایش جدا از محاسبه)');
+const dbPrice = async name => (await sql('SELECT price FROM ingredients WHERE name=?', [name]))[0]?.price;
+await tab(1); await settle(); await click('New ingredient', 'button'); await settle(); await page.type('[role=dialog] input.inp', 'Beans'); await page.type('[role=dialog] input[inputmode]', '100'); await page.evaluate(() => document.querySelectorAll('[role=dialog] input[inputmode]')[1].focus()); await page.keyboard.type('1'); await pickUnit(0, 'kg'); await click('Save', 'button'); await settle();
+await click('New ingredient', 'button'); await settle(); await page.type('[role=dialog] input.inp', 'Oil'); await page.type('[role=dialog] input[inputmode]', '50'); await page.evaluate(() => document.querySelectorAll('[role=dialog] input[inputmode]')[1].focus()); await page.keyboard.type('1'); await pickUnit(0, 'L'); await click('Save', 'button'); await settle();
+t = (await text()).replace(/\n/g, ' '); check('USD: $100/kg shows $0.10 per gram', /Beans\s*\$100\.00 for 1 Kilogram\s*\$0\.10 per gram/.test(t), t.slice(t.indexOf('Beans'), t.indexOf('Beans') + 90));
+check('USD: $50/L shows $0.05 per milliliter', /Oil\s*\$50\.00 for 1 Liter\s*\$0\.05 per milliliter/.test(t), t.slice(t.indexOf('Oil'), t.indexOf('Oil') + 90));
+await click('New ingredient', 'button'); await settle(); await page.type('[role=dialog] input[inputmode]', '12.555'); shown = await page.$eval('[role=dialog] input[inputmode]', e => e.value); check('USD price field accepts at most 2 decimals while typing (12.555 → 12.55)', shown === '12.55', shown); await page.keyboard.press('Escape'); await settle();
+check('decimal purchase prices are stored exactly (no rounding to integers)', (await dbPrice('Flour')) === 8.25 && (await dbPrice('Beans')) === 100);
+// محصول با قیمت اعشاری و هزینه‌ی کسری
+await tab(2); await settle(); await click('New product', 'button'); await page.type('[role=dialog] input.inp', 'Mocha'); await typeIn('[role=dialog] input[inputmode]', '4.75'); await click('+ Add ingredient', 'button'); await click('Beans', 'button.card'); await settle();
+await page.type('[role=dialog] input[aria-label="Quantity"]', '18'); await pickUnit(0, 'g'); t = (await text()).replace(/\n/g, ' '); check('recipe preview: 18 g × $0.10 = $1.80 cost, profit $2.95 (no premature rounding)', /Calculated cost\s*\$1\.80/.test(t) && /Profit per item\s*\$2\.95/.test(t), t.slice(-300)); await click('Save', 'button'); await settle();
+check('product list shows decimal price/cost/profit', (await text()).includes('Price $4.75 · Cost $1.80 · Profit $2.95'));
+await tab(3); await click('New order', 'button'); await settle(); await click('Increase Mocha', 'button'); await click('Increase Mocha', 'button'); await typeIn('[role=dialog] input[aria-label="Discount"]', '15'); t = (await text()).replace(/\n/g, ' ');
+check('order totals with cents: subtotal $9.50, discount 15% −$1.43 (1.425 → 1.43), total $8.07, cost $3.60, profit $4.47', /Subtotal\s*\$9\.50/.test(t) && /Discount \(15%\)\s*−\$1\.43/.test(t) && /Total\s*\$8\.07/.test(t) && /Cost \(including extras\)\s*\$3\.60/.test(t) && /Gross profit\s*\$4\.47/.test(t), t.slice(-380));
+await click('Save order', 'button'); await settle(); const om = (await sql("SELECT * FROM orders WHERE net=8.07"))[0]; check('stored with cents (REAL, nothing rounded to integers): gross 9.5, discount 1.43, net 8.07, cost 3.6', om && om.gross === 9.5 && om.discount_amt === 1.43 && om.net === 8.07 && Math.abs(om.cost - 3.6) < 1e-9, JSON.stringify(om));
+const dataFrozen = JSON.stringify(await Promise.all(['ingredients', 'products', 'orders', 'order_items', 'price_history'].map(x => sql(`SELECT * FROM ${x} ORDER BY id`))));
+await page.evaluate(() => document.querySelector('header button').click()); await pickCur('IRT'); await page.evaluate(() => document.querySelector('header button').click()); await settle();
+await tab(1); await settle(); t = await text(); check('IRT: whole numbers only — no decimal point on any price or unit price', /Beans[\s\S]*Toman/.test(t) && !/[0-9]\.[0-9]/.test(t.slice(t.indexOf('Beans'), t.indexOf('Beans') + 160)), t.slice(t.indexOf('Beans'), t.indexOf('Beans') + 160));
+await click('New ingredient', 'button'); await settle(); await page.type('[role=dialog] input[inputmode]', '12.5'); shown = await page.$eval('[role=dialog] input[inputmode]', e => e.value); check('IRT price field is integer-only (the "." is ignored)', shown === '125', shown); await page.keyboard.press('Escape'); await settle();
+await tab(3); await settle(); t = await text(); check('IRT: the cents order is displayed as a whole number (8 Toman) while the stored value is untouched', /8 Toman/.test(t) && !/8\.07/.test(t) && (await sql('SELECT net FROM orders WHERE id=?', [om.id]))[0].net === 8.07);
+await page.evaluate(() => document.querySelector('header button').click()); await pickCur('USD'); await page.evaluate(() => document.querySelector('header button').click()); await settle(); await tab(3); await settle();
+check('switching back to USD shows the exact stored cents again; all data byte-identical through both switches', (await text()).includes('$8.07') && JSON.stringify(await Promise.all(['ingredients', 'products', 'orders', 'order_items', 'price_history'].map(x => sql(`SELECT * FROM ${x} ORDER BY id`)))) === dataFrozen);
+
+console.log('\n■ سناریو ۵چ: اعلان‌های غیرمسدودکننده و ثبت سریع سفارش');
+const toastInfo = () => page.evaluate(() => { const ts = [...document.querySelectorAll('[data-testid=toast]')]; const nb = [...document.querySelectorAll('button')].find(b => b.innerText.includes('New order')); let covered = false, hit = null; if (nb) { const b = nb.getBoundingClientRect(); const e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); hit = !!(ts[0] && e && ts[0].contains(e)); if (ts[0]) { const a = ts[0].firstElementChild.getBoundingClientRect(); covered = !(a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom); } } return { n: ts.length, text: ts[0]?.innerText ?? '', tone: ts[0]?.getAttribute('data-tone') ?? '', pe: ts[0] ? getComputedStyle(ts[0]).pointerEvents : null, peInner: ts[0] ? getComputedStyle(ts[0].firstElementChild).pointerEvents : null, covered, hit, alertdialog: !!document.querySelector('[role=alertdialog]'), editorOpen: !!document.querySelector('[role=dialog]') }; });
+const fastClick = async txt => { const ok = await page.evaluate(t => { const b = [...document.querySelectorAll('button')].filter(x => (x.getAttribute('aria-label') || x.innerText || '').includes(t) && x.offsetParent !== null).at(-1); if (!b) return false; b.click(); return true; }, txt); if (!ok) throw new Error('fastClick: ' + txt); await sleep(35); };
+await tab(3); await settle(); const cnt0 = (await sql('SELECT COUNT(*) c FROM orders'))[0].c; const t0 = Date.now(); let maxToasts = 0, anyBlocking = false, anyCovered = false, everHit = true, peAll = true, sawSaved = false, toastWhileOpening = 0; const infos = [];
+for (let i = 0; i < 8; i++) {
+  const before = await toastInfo(); if (before.n > 0) toastWhileOpening++;
+  await fastClick('New order'); await fastClick('Increase Mocha'); await fastClick('Save order'); await sleep(60);
+  const st = await toastInfo(); infos.push(st); maxToasts = Math.max(maxToasts, st.n); anyBlocking ||= st.alertdialog || st.editorOpen; anyCovered ||= st.covered; everHit &&= st.hit !== true; peAll &&= st.pe === 'none' && st.peInner === 'none'; sawSaved ||= /Saved/.test(st.text);
+}
+const loopMs = Date.now() - t0; const cnt1 = (await sql('SELECT COUNT(*) c FROM orders'))[0].c;
+check('rapid entry: 8 consecutive orders saved back-to-back (no waiting for notifications)', cnt1 - cnt0 === 8, `${cnt1 - cnt0}`);
+check(`rapid entry is fast and never blocked (${loopMs} ms for 8 orders)`, loopMs < 8000 && !anyBlocking, `${loopMs}ms blocking=${anyBlocking}`);
+check('a "Saved" toast appears after each save and only ONE toast exists at any time (replaced, not stacked)', sawSaved && maxToasts === 1 && toastWhileOpening >= 5, `max=${maxToasts} sawSaved=${sawSaved} overlapOpen=${toastWhileOpening}`);
+check('the toast never intercepts touches (pointer-events: none), never sits on the "New order" button and is never the element under it', peAll && !anyCovered && everHit, `pe=${peAll} covered=${anyCovered} ok=${everHit}`);
+const tSave = Date.now(); let gone = -1; for (let k = 0; k < 60; k++) { if ((await toastInfo()).n === 0) { gone = Date.now() - tSave; break; } await sleep(50); }
+check('success toast disappears by itself shortly after (≤ ~2 s total)', gone >= 0 && gone < 2300, `${gone}ms`);
+// ثبت دوباره‌ی هم‌زمان (دو لمس پشت‌سرهم روی «ذخیره»)
+await fastClick('New order'); await fastClick('Increase Mocha'); const cnt2 = (await sql('SELECT COUNT(*) c FROM orders'))[0].c;
+await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => x.innerText.includes('Save order')); b.click(); b.click(); }); await sleep(400); check('double-tapping Save creates exactly one order', (await sql('SELECT COUNT(*) c FROM orders'))[0].c === cnt2 + 1);
+// حذف: تأیید واقعی می‌ماند، ولی نتیجه اعلان است
+await page.evaluate(() => document.querySelector('main button.card').click()); await settle(); await fastClick('Delete'); await page.waitForSelector('[role=alertdialog]'); check('deleting still asks for a real confirmation', (await page.$eval('[role=alertdialog] p', e => e.innerText)).includes('Delete this order'));
+await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await sleep(250); const del = await toastInfo(); check('after deleting: a non-blocking "Deleted" toast', /Deleted/.test(del.text) && del.tone === 'success' && !del.alertdialog && !del.editorOpen, JSON.stringify(del));
+// خطا: ظاهر متفاوت، کمی طولانی‌تر، باز هم خودکار
+await tab(4); await settle(); await page.setRequestInterception(true); const failDeliver = r => (r.url().includes('/api/deliver') ? r.respond({ status: 500, contentType: 'application/json', body: '{"error":"x"}' }) : r.continue()); page.on('request', failDeliver);
+await click('Export JSON', 'button'); await sleep(300); const er = await toastInfo(); check('error toast: red (data-tone=error), role=alert, non-blocking', er.tone === 'error' && er.n === 1 && er.pe === 'none' && !er.alertdialog && (await page.$eval('[data-testid=toast]', e => e.getAttribute('role'))) === 'alert' && (await page.$eval('[data-testid=toast] > div', e => e.className.includes('bg-error'))), JSON.stringify(er));
+await sleep(2100); const erMid = await toastInfo(); await sleep(2300); const erEnd = await toastInfo(); check('error toast stays longer than a success toast (still visible at ~2.4 s) and then disappears automatically (< ~4.7 s)', erMid.n === 1 && erEnd.n === 0, `mid=${erMid.n} end=${erEnd.n}`);
+page.off('request', failDeliver); await page.setRequestInterception(false);
+await click('Export JSON', 'button'); await sleep(300); check('after the failure, a successful export works normally again', (await (await fetch(BASE + '/api/captured')).json()).delivered.some(d => d.name.endsWith('.json')));
+await tab(3); await settle();
+
 console.log('\n■ سناریو ۶: پشتیبان‌گیری و بازیابی از خود رابط');
-await tab(4); await click('Export JSON', 'button'); await settle(); await click('Export Excel', 'button'); await settle(); const cap = await (await fetch(BASE + '/api/captured')).json(); check('JSON and Excel exports delivered', cap.delivered.length === 2 && cap.delivered[0].name.endsWith('.json') && cap.delivered[1].name.endsWith('.xlsx'), JSON.stringify(cap.delivered));
+await tab(4); await click('Export JSON', 'button'); await settle(); await click('Export Excel', 'button'); await settle(); const cap = await (await fetch(BASE + '/api/captured')).json(); const jsonIdx = cap.delivered.length - 2; check('JSON and Excel exports delivered', cap.delivered.length >= 2 && cap.delivered[jsonIdx].name.endsWith('.json') && cap.delivered[jsonIdx + 1].name.endsWith('.xlsx'), JSON.stringify(cap.delivered));
 const before = JSON.stringify(await sql('SELECT id,net,cost,day FROM orders ORDER BY id'));
 await fetch(BASE + '/api/lastfile', { method: 'POST' }); const xlsxPath = (await (await fetch(BASE + '/api/lastfile', { method: 'POST' })).json()).path;
 // فایل خراب
@@ -217,20 +303,20 @@ check('invalid backup: clear error and data untouched', /could not|failed/i.test
 // پشتیبان Excel معتبر: تأیید نمی‌کنیم (انصراف) ← بدون تغییر؛ سپس تأیید
 await (await page.$('[data-testid=restore-input]')).uploadFile(xlsxPath); const cm = await dialog(false); check('valid Excel backup is validated and summarised before restoring', /ingredients/.test(cm) && /orders/.test(cm), cm);
 await sql('SELECT 1'); await api('/set', { set: [{ statement: 'DELETE FROM order_items' }, { statement: 'DELETE FROM order_extras' }, { statement: 'DELETE FROM orders' }] }); check('(simulate data loss before restoring)', (await sql('SELECT COUNT(*) c FROM orders'))[0].c === 0);
-await (await page.$('[data-testid=restore-input]')).uploadFile(xlsxPath); await page.waitForSelector('[role=alertdialog]'); await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click());
-await page.waitForSelector('[role=alertdialog]', { timeout: 5000 }); await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await page.waitForSelector('nav button'); await settle();
+await (await page.$('[data-testid=restore-input]')).uploadFile(xlsxPath); await page.waitForSelector('[role=alertdialog]'); const navDone = page.waitForNavigation({ waitUntil: 'load' }); await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await page.waitForSelector('[data-testid=toast]', { timeout: 800 }); check('restore success is a non-blocking toast (no second dialog)', (await page.$('[role=alertdialog]')) === null); await navDone; await page.waitForSelector('nav button'); await settle();
+
 check('Excel restore brought every order back identically', JSON.stringify(await sql('SELECT id,net,cost,day FROM orders ORDER BY id')) === before);
 check('safety copy written before the restore', (await (await fetch(BASE + '/api/captured')).json()).safety.some(s => s.path.includes('pre-restore')));
-const jpath = (await (await fetch(BASE + '/api/lastfile?i=0', { method: 'POST' })).json()).path; const jx = JSON.parse(readFileSync(jpath, 'utf8'));
+const jpath = (await (await fetch(BASE + '/api/lastfile?i=' + jsonIdx, { method: 'POST' })).json()).path; const jx = JSON.parse(readFileSync(jpath, 'utf8'));
 check('JSON export is format 4 and includes the selected currency (USD) with language and calendar', jx.version === 4 && jx.appVersion === '1.2.1' && jx.settings?.currency === 'USD' && jx.settings?.lang === 'en' && jx.settings?.calendar === 'gregorian', JSON.stringify(jx.settings));
 // پشتیبان قدیمی (قالب 3، بدون واحد پول) روی نصب دلاری: مبالغ «تومان» ثبت می‌شود و داده‌ها بی‌تغییرند
 const { settings: _drop, ...rest } = jx; writeFileSync('/tmp/old-no-currency.json', JSON.stringify({ ...rest, version: 3 }));
 await tab(4); await settle(); await (await page.$('[data-testid=restore-input]')).uploadFile('/tmp/old-no-currency.json'); await page.waitForSelector('[role=alertdialog]'); const legacyMsg = await page.$eval('[role=alertdialog] p', e => e.innerText);
 check('old backup without currency: the confirmation says amounts will be shown in Toman', /no currency information/.test(legacyMsg) && /Toman/.test(legacyMsg), legacyMsg.slice(0, 200));
-await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await page.waitForSelector('[role=alertdialog]'); await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await page.waitForSelector('nav button'); await settle();
+const navDone2 = page.waitForNavigation({ waitUntil: 'load' }); await page.evaluate(() => [...document.querySelectorAll('[role=alertdialog] button')].at(-1).click()); await navDone2; await page.waitForSelector('nav button'); await settle();
 check('after restoring an old backup the currency is Toman and nothing else in the data changed', (await metaRows()).some(r => r.key === 'setting.currency' && r.value === 'IRT') && JSON.stringify(await sql('SELECT id,net,cost,day FROM orders ORDER BY id')) === before);
 await tab(0); await settle(); check('…and amounts now read "Toman" (not dollars)', (await text()).includes('Toman') && !(await text()).includes('$'));
-const EXPECTED = /day IS NULL|SELECT day FROM orders LIMIT 1|SELECT pack_size FROM ingredients LIMIT 1/; const realErrors = consoleErrors.filter(e => !EXPECTED.test(e));   // کاوش‌های عمدیِ Migration (وجود ستون day) خطا نیستند
+const EXPECTED = /day IS NULL|SELECT day FROM orders LIMIT 1|SELECT pack_size FROM ingredients LIMIT 1|api\/deliver/; const realErrors = consoleErrors.filter(e => !EXPECTED.test(e));   // کاوش‌های عمدیِ Migration (وجود ستون day) خطا نیستند
 check('no JavaScript errors in the console', realErrors.length === 0, realErrors.slice(0, 3).join(' || '));
 await browser.close(); server.kill();
 const failed = results.filter(r => !r.ok); console.log(`\nUI tests: ${results.length - failed.length}/${results.length} passed`); process.exit(failed.length ? 1 : 0);

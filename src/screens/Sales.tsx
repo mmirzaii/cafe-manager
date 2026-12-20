@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'; import { Minus, Plus, Search, ChevronRight, ChevronLeft, Trash2, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react'; import { Minus, Plus, Search, ChevronRight, ChevronLeft, Trash2, X } from 'lucide-react';
 import { q, tx } from '../lib/db'; import { loadCtx } from '../lib/data'; import { productCostFor } from '../lib/ctx'; import { buildOrderStmts, extraCost } from '../lib/orders';
-import { nf, num, money } from '../lib/fmt'; import { Modal, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { U, compatibleUnits, baseUnit, validPackSize } from '../lib/units';
+import { nf, num, money, moneyDecimals } from '../lib/fmt'; import { INTERNAL_DP } from '../lib/precision'; import { Modal, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { U, compatibleUnits, baseUnit, validPackSize } from '../lib/units';
 import { extraRateAt, orderTotals, validPct } from '../lib/pricing'; import { addDays, clockOf, localizeDigits, todayIso, tsOfIso } from '../lib/dates';
-import { t, unitLabel, errText } from '../i18n'; import { useSettings } from '../settings'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks'; import { DatePicker } from '../DatePicker'; import { TimePicker } from '../TimePicker';
+import { t, errText } from '../i18n'; import { useSettings } from '../settings'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks'; import { DatePicker } from '../DatePicker'; import { TimePicker } from '../TimePicker';
+import { UnitPicker } from '../UnitPicker';
 
 interface Row { product_id: number; name: string; price: number; cost: number; qty: number; snap: boolean; }
 interface XRow { extra_id: number | null; name: string; qty: string; unit: U; rate: number | null; fresh?: boolean; }   // fresh = در همین ویرایش اضافه/عوض شده؛ قیمتش در لحظه‌ی ذخیره با تاریخچه تعیین می‌شود
@@ -45,10 +46,12 @@ export default function Sales() {
   const changeUnit = (k: number, unit: U) => { const r = ed.extras[k]; updExtra(k, { unit, fresh: true, rate: r.extra_id != null ? extraRateAt(ctx!.hist, r.extra_id, unit, tsFor(ed)) : null }); };
 
   const pct = ed ? (String(ed.pct).trim() === '' ? 0 : num(ed.pct)) : 0; const pctOk = validPct(pct);
-  const xCost = (r: XRow) => (r.rate == null ? 0 : extraCost({ rate: r.rate, qty: num(r.qty) || 0 }));
+  const xCost = (r: XRow) => (r.rate == null ? 0 : extraCost({ rate: r.rate, qty: num(r.qty) || 0 }, INTERNAL_DP));
   const sold: Row[] = ed ? ed.rows.filter((r: Row) => r.qty > 0) : [];
-  const T = ed && pctOk ? orderTotals({ items: sold.map(r => ({ qty: r.qty, sell_price: r.price, unit_cost: r.cost })), extras: ed.extras.map((r: XRow) => ({ cost: xCost(r) })), discount_pct: pct }) : null;
-  const save = async () => {
+  const T = ed && pctOk ? orderTotals({ items: sold.map(r => ({ qty: r.qty, sell_price: r.price, unit_cost: r.cost })), extras: ed.extras.map((r: XRow) => ({ cost: xCost(r) })), discount_pct: pct }, moneyDecimals()) : null;
+  const saving = useRef(false);   // لمس سریع/دوباره‌ی «ذخیره» نباید دو سفارش بسازد
+  const save = async () => { if (saving.current) return; saving.current = true; try { await doSave(); } finally { saving.current = false; } };
+  const doSave = async () => {
     if (!sold.length) return alert(t('sales.err.noProduct'));
     if (!pctOk) return alert(t('order.err.pct'));
     if (ed.extras.some((r: XRow) => !(num(r.qty) > 0))) return alert(t('sales.err.extraQty'));
@@ -56,7 +59,7 @@ export default function Sales() {
     try {
       const id = ed.id ?? ((await q('SELECT COALESCE(MAX(id),0)+1 id FROM orders'))[0].id as number); const ts = tsFor(ed);
       const priced = sold.map(r => { if (r.snap) return r; const p = ctx!.products.find(x => x.id === r.product_id); return p ? { ...r, cost: costAt(p, ts) } : r; });   // ردیف‌های تازه با قیمت لحظه‌ی نهایی ذخیره
-      const { stmts } = buildOrderStmts({ id, isNew: !ed.id, ts, pct, rows: priced, extras: ed.extras.map((r: XRow) => ({ extra_id: r.extra_id, name: r.name, qty: num(r.qty), unit: r.unit, rate: (r.fresh && r.extra_id != null ? extraRateAt(ctx!.hist, r.extra_id, r.unit, ts) : r.rate) as number })) });
+      const { stmts } = buildOrderStmts({ id, isNew: !ed.id, ts, pct, dp: moneyDecimals(), rows: priced, extras: ed.extras.map((r: XRow) => ({ extra_id: r.extra_id, name: r.name, qty: num(r.qty), unit: r.unit, rate: (r.fresh && r.extra_id != null ? extraRateAt(ctx!.hist, r.extra_id, r.unit, ts) : r.rate) as number })) });
       await tx(stmts); setEd(null); toast(t('common.saved')); reload();
     } catch (e) { await alert(t('common.saveFailed', { reason: errText(e) })); }
   };
@@ -96,7 +99,7 @@ export default function Sales() {
       {ed.extras.map((r: XRow, k: number) => { const x = r.extra_id != null ? ctx.extras.find(z => z.id === r.extra_id) : null; const units: U[] = x ? compatibleUnits(x.unit as U).filter(u => u !== 'piece' || x.unit !== 'pack' || validPackSize(x.pack_size)) : [r.unit];
         return (<div key={k} className="card flex items-center gap-2 !p-3"><span className="flex-1 text-sm">{r.name}{r.rate == null && <span className="block text-xs text-error">{t('sales.extraNoCost')}</span>}</span>
           <NumericInput decimal aria-label={t('prod.qty')} className="inp !w-16" value={r.qty} onChange={v => updExtra(k, { qty: v })} />
-          <select className="inp !w-24" aria-label={t('ing.unit')} value={r.unit} onChange={e => changeUnit(k, e.target.value as U)}>{units.map(u => <option key={u} value={u}>{unitLabel(u)}</option>)}</select>
+          <UnitPicker className="!w-24" label={t('ing.unit')} value={r.unit} options={units} onChange={u => changeUnit(k, u)} />
           <span className="text-xs text-muted w-14 text-end">{money(xCost(r))}</span>
           <button className="icon-btn" aria-label={t('common.delete')} onClick={() => setEd({ ...ed, extras: ed.extras.filter((_: any, j: number) => j !== k) })}><X size={18} className="text-error" /></button></div>); })}
       <h3 className="font-bold">{t('sales.discount')}</h3>

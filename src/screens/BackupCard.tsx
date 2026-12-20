@@ -13,7 +13,7 @@ export default function BackupCard() {
       const note = (sourceVersion < 3 ? t('backup.oldFormat', { v: sourceVersion === 1 ? '1.0.0' : '1.1.0' }) : '') + (legacyCurrency ? t('backup.legacyCurrency') : '');
       const ok = await confirm(t('backup.confirm', { note, ingredients: nf(c.ingredients), extras: nf(c.extras), products: nf(c.products), orders: nf(c.orders) }), { danger: true });
       if (!ok) return;
-      await restoreTables(tables, settings); await alert(t('backup.done')); location.reload();
+      await restoreTables(tables, settings); toast(t('backup.done')); setTimeout(() => location.reload(), 900);   // اطلاع غیرمسدودکننده؛ بارگذاری مجدد برای اعمال تنظیمات
     } catch (er) { await alert(t('backup.failed', { reason: errText(er) })); }
   };
   return (<div className="card space-y-3"><h2 className="font-bold">{t('backup.title')}</h2>

@@ -7,22 +7,24 @@ export interface Currency {
   code: CurrencyCode;
   /** نماد (برای تومان: متن بر حسب زبان) */
   symbol: string | Record<Lang, string>;
+  /** تعداد رقم اعشار مبلغ (کوچک‌ترین واحد پول): تومان و ین صفر، بقیه دو رقم */
+  decimals: number;
   /** جای نماد نسبت به عدد */
   position: 'before' | 'after';
   /** بین نماد و عدد فاصله باشد؟ (مثل «CHF 1,234») */
   space: boolean;
 }
 export const CURRENCIES: readonly Currency[] = [
-  { code: 'USD', symbol: '$', position: 'before', space: false },
-  { code: 'EUR', symbol: '€', position: 'before', space: false },
-  { code: 'GBP', symbol: '£', position: 'before', space: false },
-  { code: 'IRT', symbol: CURRENCY_SYMBOLS.IRT, position: 'after', space: true },
-  { code: 'AED', symbol: CURRENCY_SYMBOLS.AED, position: 'after', space: true },
-  { code: 'TRY', symbol: '₺', position: 'before', space: false },
-  { code: 'CAD', symbol: 'C$', position: 'before', space: false },
-  { code: 'AUD', symbol: 'A$', position: 'before', space: false },
-  { code: 'CHF', symbol: 'CHF', position: 'before', space: true },
-  { code: 'JPY', symbol: '¥', position: 'before', space: false },
+  { code: 'USD', symbol: '$', decimals: 2, position: 'before', space: false },
+  { code: 'EUR', symbol: '€', decimals: 2, position: 'before', space: false },
+  { code: 'GBP', symbol: '£', decimals: 2, position: 'before', space: false },
+  { code: 'IRT', symbol: CURRENCY_SYMBOLS.IRT, decimals: 0, position: 'after', space: true },
+  { code: 'AED', symbol: CURRENCY_SYMBOLS.AED, decimals: 2, position: 'after', space: true },
+  { code: 'TRY', symbol: '₺', decimals: 2, position: 'before', space: false },
+  { code: 'CAD', symbol: 'C$', decimals: 2, position: 'before', space: false },
+  { code: 'AUD', symbol: 'A$', decimals: 2, position: 'before', space: false },
+  { code: 'CHF', symbol: 'CHF', decimals: 2, position: 'before', space: true },
+  { code: 'JPY', symbol: '¥', decimals: 0, position: 'before', space: false },
 ];
 /** پیش‌فرض نصب تازه */
 export const DEFAULT_CURRENCY: CurrencyCode = 'USD';
@@ -30,6 +32,7 @@ export const DEFAULT_CURRENCY: CurrencyCode = 'USD';
 export const LEGACY_CURRENCY: CurrencyCode = 'IRT';
 export const isCurrency = (v: unknown): v is CurrencyCode => typeof v === 'string' && CURRENCIES.some(c => c.code === v);
 export const currencyOf = (code: CurrencyCode): Currency => CURRENCIES.find(c => c.code === code) ?? CURRENCIES.find(c => c.code === DEFAULT_CURRENCY)!;
+export const decimalsOf = (code: CurrencyCode): number => currencyOf(code).decimals;
 export const symbolOf = (code: CurrencyCode, lang: Lang): string => { const s = currencyOf(code).symbol; return typeof s === 'string' ? s : s[lang]; };
 
 const FSI = '\u2068', PDI = '\u2069';

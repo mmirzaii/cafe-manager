@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { UNITS, U, LB_IN_G, OZ_IN_G, compatible, compatibleUnits, lineCost, unitRate, costPerBase, baseUnit, specComplete, isUnit } from '../src/lib/units';
-import { groupHistory, productCostAt, nextEffectiveAt } from '../src/lib/pricing'; import { ctxFromRows } from '../src/lib/ctx';
+import { groupHistory, productCostAt, nextEffectiveAt } from '../src/lib/pricing'; import { roundTo } from '../src/lib/precision'; import { ctxFromRows } from '../src/lib/ctx';
 
 test('ضریب‌های دقیق و ساختار واحدها (اونس وزنی؛ بدون اونس مایع)', () => {
   assert.equal(LB_IN_G, 453.59237); assert.equal(OZ_IN_G, 28.349523125); assert.equal(LB_IN_G / 16, OZ_IN_G);          // 1 lb = 16 oz دقیقاً
@@ -60,7 +60,7 @@ test('تاریخچه‌ی قیمت ماده‌ی پوندی: سفارش قبل/�
   assert.equal(productCostAt(recipe, hist, at(10)).cost, Math.round((80000 / 453.59237) * 200)); assert.equal(productCostAt(recipe, hist, at(14)).cost, Math.round((100000 / 453.59237) * 200));
   assert.equal(nextEffectiveAt([{ effective_at: at(14) }], at(9)), at(14) + 1);
   const ctx = ctxFromRows({ ps: [{ id: 1, name: 'x', sell_price: 1, cost_override: null, active: 1 }], items: [{ product_id: 1, ingredient_id: 1, qty: 200, unit: 'g' }], ings: [{ id: 1, price: 100000, qty: 1, unit: 'lb', pack_size: null }], histRows: [], extras: [] }, at(15));
-  assert.equal(ctx.products[0].calc, Math.round((100000 / 453.59237) * 200));                                           // بدون تاریخچه: از مشخصات فعلی ماده
+  assert.equal(ctx.products[0].calc, roundTo((100000 / 453.59237) * 200, 6));                                         // بدون تاریخچه: از مشخصات فعلی ماده؛ هزینه‌ی واحد گرد نمی‌شود (دقت داخلی ۶ رقم)
 });
 test('داده‌های قدیمی متریک (kg/g/L/ml/بسته/عدد) دقیقاً مثل قبل محاسبه می‌شوند', () => {
   assert.equal(lineCost({ price: 500000, qty: 1, unit: 'kg' }, 18, 'g'), 9000); assert.equal(lineCost({ price: 60000, qty: 1, unit: 'L' }, 200, 'ml'), 12000);

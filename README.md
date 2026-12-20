@@ -1,267 +1,293 @@
-# Cafe Manager | مدیریت کافه
+# Cafe Manager
 
-اپلیکیشن مدیریت کافه برای ثبت فروش، مدیریت محصولات و مواد اولیه، محاسبه هزینه‌ها و مشاهده گزارش‌های مالی.
+**An Offline-First Cafe Management Application**
 
-Cafe Manager با هدف ساده‌سازی مدیریت روزانه کافه طراحی شده و امکان مدیریت اطلاعات و بررسی وضعیت مالی کسب‌وکار را فراهم می‌کند.
+Cafe Manager is an offline-first application designed to simplify daily cafe operations. It provides an integrated solution for managing orders, products, ingredients, costs, and financial performance through a clean and user-friendly interface.
 
-## امکانات برنامه
+Built with React, TypeScript, SQLite, and Capacitor, Cafe Manager supports both web and Android environments, with a strong focus on reliable data management and backward-compatible updates.
 
-- ثبت سفارش‌ها با ساعت، تخفیف اختصاصی و موارد جانبی
-- مدیریت محصولات و قیمت‌ها
-- مدیریت مواد اولیه و موارد جانبی (لیوان، نی، درب و …) با واحد کیلوگرم/گرم، لیتر/میلی‌لیتر، بسته/عدد
-- تاریخچه قیمت: هر سفارش با قیمتی که در لحظه‌ی ثبت آن معتبر بوده محاسبه می‌شود
-- محاسبه هزینه‌ها و سود
-- مشاهده گزارش‌های مالی (با احتساب تخفیف)
-- ورودی عددی با جداکننده سه‌رقمی (ارقام فارسی و انگلیسی)
-- پشتیبان‌گیری و بازیابی با JSON و Excel (سازگار با پشتیبان نسخه ۱٫۰٫۰)
-- رابط کاربری فارسی
-- پشتیبانی از نسخه اندروید
+## Features
 
-## تازه‌های نسخه 1.2.1
+- **Order Management** — Create and manage orders with custom timestamps, individual discounts, and additional items.
+- **Product Management** — Manage products, recipes, and pricing.
+- **Ingredient & Inventory Management** — Manage ingredients and additional supplies such as cups, straws, and lids.
+- **Flexible Measurement Units** — Support for kg/g, L/ml, lb/oz, and package/piece units.
+- **Price History** — Each order uses the ingredient prices valid at the time the order was created.
+- **Cost & Profit Calculation** — Calculate product costs and order profitability with accurate unit conversions.
+- **Financial Reports** — Review sales and financial performance, including discounts.
+- **Multi-Currency Display** — Choose from ten supported currencies without automatically converting stored amounts.
+- **Precision-Aware Calculations** — Preserve calculation precision while applying currency-specific display formatting.
+- **Numeric Input Formatting** — Three-digit separators with support for Persian and English numerals.
+- **Backup & Restore** — Export and restore application data using JSON and Excel files.
+- **Bilingual Interface** — Full Persian (RTL) and English (LTR) support.
+- **Android Support** — Build and distribute signed Android APK releases.
+- **Offline-First Architecture** — Core application data is stored locally.
 
-جزئیات کامل در [CHANGELOG.md](CHANGELOG.md).
+## What's New
 
-- **ده واحد پول** (دلار، یورو، پوند، تومان، درهم، لیر، دلار کانادا و استرالیا، فرانک، ین) با انتخاب در تنظیمات — فقط نمایشی، بدون تبدیل عدد. پیش‌فرض نصب تازه دلار؛ کاربران موجود «تومان» می‌مانند.
-- **پوند و اونس** (وزنی) کنار کیلوگرم و گرم، با تبدیل دقیق و محاسبه‌ی درست هزینه بین واحدهای وزن مختلف.
-- **انتخاب‌گر ساعت اختصاصی** هم‌سبک انتخاب‌گر تاریخ (به‌جای انتخاب‌گر پیش‌فرض اندروید) و انتخاب تاریخ در فرم سفارش.
-- پشتیبان‌ها (JSON/Excel) واحد پول را هم نگه می‌دارند و پشتیبان نسخه‌های قبل بازیابی می‌شوند.
+### Version 1.2.2
 
-## تازه‌های نسخه 1.2.0
+See [CHANGELOG.md](CHANGELOG.md) for the complete release history.
 
-جزئیات کامل، مهاجرت داده‌ها و محدودیت‌های شناخته‌شده در [CHANGELOG.md](CHANGELOG.md).
+- **Improved Currency Precision:** Currency-aware decimal handling for accurate calculations.
+- **Accurate Unit Pricing:** Small unit costs are calculated without premature rounding. For example, $100/kg is correctly calculated as $0.10/g.
+- **Currency-Specific Formatting:** USD values support two decimal places, while Toman values are displayed as whole numbers.
+- **Calculation Precision:** Recipe costs, order totals, and profit calculations retain their precision internally.
+- **Custom Unit Picker:** Replaced the native unit selection interface with a consistent in-app picker.
+- **Non-Blocking Notifications:** Save and delete notifications no longer interrupt the order workflow.
+- **Improved Interaction:** Better handling of rapid order operations and repeated actions.
+- **Backup Compatibility:** Continued support for existing backup formats and data migration.
 
-- **فارسی و انگلیسی** کامل (راست‌به‌چپ / چپ‌به‌راست)، با فونت جدا برای هر زبان؛ تغییر زبان فوری است و بعد از راه‌اندازی مجدد حفظ می‌شود.
-- **صفحه‌ی تنظیمات** (آیکون چرخ‌دنده‌ی بالای صفحه؛ با کلیک دوباره بسته می‌شود): زبان، تقویم، درباره‌ی برنامه. پیش‌فرض نصب تازه انگلیسی + میلادی است؛ کاربران موجود تنظیم خودشان را نگه می‌دارند.
-- **تقویم شمسی و میلادی** در کل برنامه، با انتخاب‌گر تاریخ اختصاصی (دیگر تقویم میلادی پیش‌فرض اندروید باز نمی‌شود). تاریخ‌ها همیشه به‌صورت میلادی (ISO) ذخیره می‌شوند؛ تغییر تقویم هیچ داده‌ای را عوض نمی‌کند.
-- **گزارش‌ها**: انتخاب بازه با دو انتخاب‌گر تاریخ (با جلوگیری از بازه‌ی نامعتبر)، میان‌بُر «۷ روز / ۳۰ روز / این ماه» و ناوبری ماه.
-- **نمودارها** تاریخ واقعی نشان می‌دهند (مثل `07/09`؛ راهنمای نمودار: `1405/09/07`) و روزهای بدون فروش با صفر پر می‌شوند.
-- **آیکون‌های جدید**: دانه‌ی قهوه (مواد اولیه) و لیوان قهوه‌ی بیرون‌بر (منو).
-- **تاریخچه‌ی قیمت مواد اولیه** (از 1.1.0) با دقت میلی‌ثانیه: سفارش قبل و بعد از تغییر قیمت هر کدام با قیمت خودش؛ ویرایش سفارش قدیمی با قیمت زمان خود سفارش. در 1.2.0 مشکل زمان سفارش (کوتاه‌شدن به دقیقه) هم رفع شد.
-- پنجره‌های تأیید/هشدار و اعلان‌های هم‌سبک برنامه، وضعیت‌های «در حال بارگذاری / خطا / خالی»، اهداف لمسی ≥ ۴۴px و صفحه‌خوان‌پسند.
+### Version 1.2.1
 
-### ارتقا از نسخه 1.1.0
+See [CHANGELOG.md](CHANGELOG.md) for complete details.
 
-ساختار دیتابیس خودکار، مرحله‌ای و اتمیک از ۲ به ۳ می‌رود: ستون `orders.day` (روز میلادی) اضافه و از تاریخ ثبت‌شده‌ی هر سفارش پر می‌شود؛ هیچ رکوردی حذف یا بازنویسی نمی‌شود. قبل از ارتقا یک نسخه‌ی ایمن (JSON) در حافظه‌ی خصوصی برنامه ذخیره می‌شود و بعد از آن شمار رکوردها و جمع مبالغ با قبل مقایسه می‌شود.
-همان قواعد 1.1.0 برقرار است: **روی نسخه‌ی قبلی نصب کنید (بدون حذف)**، با **همان کلید امضا**، و پیش از ارتقا از «گزارش‌ها ← پشتیبان‌گیری» یک فایل پشتیبان بگیرید. پشتیبان‌های 1.0.0 و 1.1.0 (JSON و Excel) در 1.2.0 بازیابی می‌شوند.
+- **Ten Supported Currencies:** USD, EUR, GBP, IRT (Toman), AED, TRY, CAD, AUD, CHF, and JPY.
+- **Display-Only Currency Selection:** Changing the selected currency does not convert or modify stored monetary values.
+- **Weight Units:** Added pounds (lb) and ounces (oz), with accurate conversions and cost calculations.
+- **Custom Time Picker:** Added an application-styled time picker consistent with the custom date picker.
+- **Extended Backup Support:** JSON and Excel backups now preserve currency settings, while older backup formats remain supported.
 
-### اجرای تست‌ها
+### Version 1.2.0
 
-| دستور | کار |
-|---|---|
-| `npm test` | تست‌های منطق (تاریخ/تقویم، ترجمه، قیمت‌گذاری، Migration، پشتیبان) با SQLite واقعی (`node:sqlite`، Node 22.5+) |
-| `npm run test:tz` | همان تست‌ها در چند منطقه‌ی زمانی |
-| `npm run typecheck` | بررسی TypeScript |
-| `npm run test:ui` | تست رابط واقعی در مرورگر (اختیاری؛ نیاز به `puppeteer` و Chromium: `npm i -D puppeteer`) |
+See [CHANGELOG.md](CHANGELOG.md) for migration details and known limitations.
 
-## تازه‌های نسخه 1.1.0
+- **Complete English and Persian Localization:** Full LTR and RTL layouts with dedicated fonts for each language.
+- **Application Settings:** Language, calendar, and application information settings.
+- **Gregorian and Jalali Calendars:** Custom date picker with ISO-based Gregorian date storage.
+- **Improved Financial Reports:** Custom date ranges, quick filters for 7 days, 30 days, and the current month, plus month navigation.
+- **Improved Charts:** Charts display actual dates and include zero-value days without sales.
+- **Updated Icons:** New coffee bean and takeaway coffee cup icons.
+- **Improved Price History:** More precise order timestamps and historical ingredient pricing.
+- **UI Improvements:** Consistent dialogs, loading and error states, empty states, and accessibility improvements.
 
-جزئیات کامل در [CHANGELOG.md](CHANGELOG.md).
+### Version 1.1.0
 
-- **تاریخچه قیمت**: تغییر قیمت ماده اولیه روی سفارش‌های ثبت‌شده‌ی قبلی اثر نمی‌گذارد؛ سفارش قبل از تغییر با قیمت قدیم و بعد از آن با قیمت جدید محاسبه می‌شود. ویرایش سفارش قدیمی هم با قیمت زمان خود سفارش انجام می‌شود.
-- **بسته‌بندی**: برای واحد «بسته»، فیلد «تعداد عدد داخل هر بسته» نمایش داده می‌شود و قیمت هر عدد خودکار محاسبه می‌شود (مثلاً ۲۰۰٬۰۰۰ ÷ ۱۰۰ = ۲٬۰۰۰).
-- **موارد جانبی**: افزودن لیوان، نی، درب و … به سفارش بدون ثبت سفارش جدا؛ هزینه‌ی آن‌ها در سود سفارش لحاظ می‌شود.
-- **تخفیف هر سفارش**: درصد ۰ تا ۱۰۰ برای هر سفارش جداگانه؛ هزینه‌ی مواد از تخفیف تأثیر نمی‌گیرد.
-- **پشتیبان‌گیری JSON و Excel** و بازیابی از هر دو، با اعتبارسنجی کامل و بازیابی اتمیک.
-- نمایش قیمت هر گرم/میلی‌لیتر بدون اعشار و جداکننده سه‌رقمی در همه‌ی ورودی‌های عددی.
+See [CHANGELOG.md](CHANGELOG.md) for complete details.
 
-### ارتقا از نسخه 1.0.0
+- **Ingredient Price History:** Existing orders retain the ingredient prices valid when they were created.
+- **Package Management:** Automatically calculate per-piece prices based on the number of items in a package.
+- **Additional Order Items:** Add supplies such as cups, straws, and lids to orders without creating separate orders.
+- **Per-Order Discounts:** Apply individual discounts from 0% to 100%.
+- **JSON and Excel Backup:** Export and restore data with validation and atomic restore operations.
+- **Improved Numeric Formatting:** Three-digit separators across numeric inputs.
 
-اطلاعات شما هنگام نصب نسخه‌ی جدید حفظ می‌شود: ساختار دیتابیس خودکار و در یک تراکنش ارتقا می‌یابد و قبل از آن یک نسخه‌ی ایمن از اطلاعات در حافظه‌ی خصوصی برنامه ذخیره می‌شود.
-برای حفظ اطلاعات، **نسخه‌ی جدید را روی نسخه‌ی قبلی نصب کنید (بدون حذف برنامه)** و با **همان کلید امضای** نسخه‌ی قبلی بسازید. پیشنهاد می‌شود قبل از ارتقا در نسخه‌ی 1.0.0 از «گزارش‌ها ← خروجی پشتیبان» یک فایل پشتیبان بگیرید.
-مواد اولیه‌ای که با واحد «بسته» ثبت شده بودند «تعداد داخل بسته» ندارند؛ برای محاسبه‌ی قیمت هر عدد، آن را یک‌بار در ویرایش ماده وارد کنید (مقدار حدسی ساخته نمی‌شود).
+## Data Safety & Upgrades
 
-## فناوری‌های استفاده‌شده
+Data integrity and backward compatibility are important design priorities.
 
-| فناوری       | کاربرد                             |
-| ------------ | ---------------------------------- |
-| React        | ساخت رابط کاربری                   |
-| TypeScript   | توسعه ساختاریافته                  |
-| Vite         | ابزار Build و توسعه                |
-| Tailwind CSS | طراحی و استایل‌دهی                 |
-| Capacitor    | تبدیل پروژه وب به اپلیکیشن اندروید |
-| SQLite       | ذخیره‌سازی اطلاعات                 |
-| Gradle       | ساخت نسخه اندروید                  |
+Cafe Manager uses versioned database migrations to update existing installations while preserving user data.
 
-## پیش‌نیازها
+- Database migrations are performed transactionally.
+- Existing records are preserved during supported upgrades.
+- Automatic safety backups are created before applicable migrations.
+- Older JSON and Excel backup formats remain supported.
+- Changing language, calendar, or display currency does not rewrite existing transaction records.
 
-برای اجرای پروژه به ابزارهای زیر نیاز دارید:
+**Important:** When upgrading an existing Android installation, install the new APK over the previous version. Do not uninstall the existing application.
 
-- Node.js نسخه 18 یا بالاتر
+For Android upgrades, use the same application ID and signing key as the previously installed release.
+
+It is strongly recommended to create a backup before upgrading.
+
+## Tech Stack
+
+| Technology   | Purpose                                  |
+| ------------ | ---------------------------------------- |
+| React        | User interface                           |
+| TypeScript   | Type-safe application development        |
+| Vite         | Development server and production builds |
+| Tailwind CSS | Styling and responsive UI                |
+| Capacitor    | Native Android integration               |
+| SQLite       | Local data storage                       |
+| Gradle       | Android build system                     |
+
+## Requirements
+
+To develop and run the project locally, you need:
+
+- Node.js 18 or later
 - npm
 - JDK 17
-- Android Studio (برای ساخت نسخه اندروید)
+- Android Studio (required for Android development and builds)
 
-## نصب و اجرای پروژه
+**Note:** Running the database tests requires Node.js 22.5 or later because they use the built-in `node:sqlite` module.
 
-ابتدا Repository را دریافت کنید:
+## Installation & Development
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/mmirzaii/cafe-manager.git
 ```
 
-وارد پوشه پروژه شوید:
+Navigate to the project directory:
 
 ```bash
 cd cafe-manager
 ```
 
-وابستگی‌های پروژه را نصب کنید:
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-سپس پروژه را در حالت توسعه اجرا کنید:
+Start the development server:
 
 ```bash
 npm run dev
 ```
 
-آدرس زیر را در مرورگر باز کنید:
+Open the following address in your browser:
 
 ```text
 http://localhost:5173
 ```
 
-برای ادامه اجرای برنامه، ترمینال باید باز بماند.
+Keep the terminal running while using the development server.
 
-### اجرای تست‌ها
+## Testing
+
+Run the automated test suite:
 
 ```bash
 npm test
 ```
 
-تست‌های منطق مالی، Migration و پشتیبان‌گیری با `node:sqlite` اجرا می‌شوند (نیازمند Node.js نسخه 22.5 یا بالاتر؛ در نسخه‌های قدیمی‌تر تست‌های دیتابیس به‌طور خودکار رد می‌شوند). بررسی نوع‌ها: `npm run typecheck`.
+Run tests across multiple time zones:
 
-## ساخت نسخه اندروید (APK)
+```bash
+npm run test:tz
+```
 
-ابتدا در مسیر اصلی پروژه، نسخه وب را Build کنید:
+Run TypeScript checks:
+
+```bash
+npm run typecheck
+```
+
+Run browser-based UI tests (optional):
+
+```bash
+npm run test:ui
+```
+
+The UI test suite requires Puppeteer and Chromium:
+
+```bash
+npm install --save-dev puppeteer
+```
+
+The automated tests cover application logic, currency formatting, pricing precision, unit conversions, database migrations, backup and restore, and other core functionality.
+
+## Android Build
+
+First, build the web application:
 
 ```bash
 npm run build
 ```
 
-سپس فایل‌های ساخته‌شده را به پروژه اندروید منتقل کنید:
+Sync the web assets with the Android project:
 
 ```bash
 npx cap sync android
 ```
 
-### ساخت نسخه Release (امضاشده)
+### Release APK
 
-فایل `android/key.properties` (شامل مسیر و رمز keystore) باید موجود باشد؛ این فایل عمداً در Git نیست.
+A valid `android/key.properties` file containing the release keystore configuration is required. This file is intentionally excluded from Git.
 
-در ویندوز (PowerShell):
+**Windows (PowerShell):**
 
 ```powershell
 cd android
 .\gradlew.bat assembleRelease
 ```
 
-در Linux و macOS:
+**Linux / macOS:**
 
 ```bash
 cd android
 ./gradlew assembleRelease
 ```
 
-خروجی: `android/app/build/outputs/apk/release/app-release.apk`
+The signed APK will be generated at:
 
-### ساخت APK آزمایشی (Debug)
+```text
+android/app/build/outputs/apk/release/app-release.apk
+```
+
+### Debug APK
 
 ```bash
 cd android
-./gradlew assembleDebug      # ویندوز: .\gradlew.bat assembleDebug
+./gradlew assembleDebug
 ```
 
-### مسیر فایل خروجی
+On Windows:
 
-پس از موفقیت Build، فایل APK در مسیر زیر قرار می‌گیرد:
+```powershell
+.\gradlew.bat assembleDebug
+```
+
+The Debug APK will be available at:
 
 ```text
 android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-**توجه:** نسخه Debug با کلید Debug امضا می‌شود و روی نسخه‌ای که با کلید Release نصب شده (و برعکس) نصب نمی‌شود؛ برای ارتقای نسخه‌ی نصب‌شده از همان نوع امضا استفاده کنید.
+**Note:** Debug and Release APKs use different signing keys. A Debug build cannot directly update an installation signed with the Release key, and vice versa.
 
-## ساختار پروژه
+## Project Structure
 
 ```text
 cafe-manager/
 │
-├── android/                 # پروژه بومی اندروید
-├── assets/                  # تصاویر و آیکون‌ها
+├── android/                 # Native Android project
+├── assets/                  # Application assets and icons
 ├── src/
-│   ├── lib/                 # منطق: دیتابیس، Migration، تاریخ/تقویم، قیمت‌گذاری، پشتیبان‌گیری، Excel
-│   ├── i18n/                # ترجمه‌ها (fa.ts و en.ts)، نام ماه‌ها، برچسب‌های Excel
-│   ├── theme/               # رنگ‌ها و تایپوگرافی هر زبان (theme.ts)
-│   ├── screens/             # صفحات برنامه
-│   ├── theme/
-│   │   └── theme.ts         # تنظیمات رنگ‌بندی و تم
-│   ├── fonts/               # فونت‌های برنامه
-│   └── index.css            # استایل‌های عمومی
+│   ├── lib/                 # Database, migrations, pricing, dates, backups
+│   ├── i18n/                # English and Persian translations
+│   ├── theme/               # Colors and typography
+│   ├── screens/              # Application screens
+│   ├── fonts/                # Application fonts
+│   └── index.css             # Global styles
 │
-├── tests/                   # تست‌های خودکار (npm test)
-├── .gitignore
+├── tests/                    # Automated tests
 ├── CHANGELOG.md
 ├── README.md
 ├── LICENSE
 └── package.json
 ```
 
-## آیکون برنامه
+## Application Icon
 
-فایل آیکون اصلی برنامه:
+The main application icon is located at:
 
 ```text
 assets/icon.png
 ```
 
-برای تولید آیکون‌های اندروید می‌توانید از دستور زیر استفاده کنید:
+To generate Android application icons:
 
 ```bash
 npx @capacitor/assets generate --android
 ```
 
-## مجوز استفاده (License)
-
-این پروژه تحت مجوز **MIT License** منتشر شده است.
-
-برای اطلاعات بیشتر، فایل [LICENSE](LICENSE) را مشاهده کنید.
-
 ## Screenshots
 
-<div align="center">
-  <table>
-    <tr>
-      <td align="center">
-        <img src="docs/screenshots/dashboard-fa.jpg" width="300" alt="Dashboard" />
-        <br />
-        <b>Dashboard</b>
-      </td>
-      <td align="center">
-        <img src="docs/screenshots/inventory-fa.jpg" width="300" alt="Inventory" />
-        <br />
-        <b>Inventory</b>
-      </td>
-    </tr>
-    <tr>
-      <td align="center">
-        <img src="docs/screenshots/setting-fa.jpg" width="300" alt="Setting" />
-        <br />
-        <b>Setting</b>
-      </td>
-      <td align="center">
-        <img src="docs/screenshots/reports-fa.jpg" width="300" alt="Reports" />
-        <br />
-        <b>Reports</b>
-      </td>
-    </tr>
-  </table>
-</div>
+\<div align="center">   \<table>     \<tr>       \<td align="center">         \<img src="docs/screenshots/dashboard-en.jpg" width="300" alt="Dashboard" />         \<br />         \<b>Dashboard\</b>       \</td>       \<td align="center">         \<img src="docs/screenshots/inventory-en.jpg" width="300" alt="Inventory" />         \<br />         \<b>Inventory\</b>       \</td>     \</tr>     \<tr>       \<td align="center">         \<img src="docs/screenshots/orders-en.jpg" width="300" alt="Orders" />         \<br />         \<b>Orders\</b>       \</td>       \<td align="center">         \<img src="docs/screenshots/reports-en.jpg" width="300" alt="Reports" />         \<br />         \<b>Reports\</b>       \</td>     \</tr>   \</table> \</div>
 
+## Fonts & Licenses
 
-## فونت‌ها و مجوزها
+- **Persian:** Shabnam.
+- **English:** [Inter](https://rsms.me/inter/) — licensed under SIL Open Font License 1.1.
+- The Inter license is included in `src/fonts/Inter-LICENSE.txt`.
 
-- فونت فارسی: Shabnam. فونت انگلیسی: [Inter](https://rsms.me/inter/) (مجوز SIL OFL 1.1؛ متن مجوز در `src/fonts/Inter-LICENSE.txt`)، زیرمجموعه‌ی لاتین فشرده‌شده برای حجم کم.
-- فونت‌ها و رنگ‌ها فقط در `src/theme/theme.ts` تعریف می‌شوند.
+## License
+
+This project is licensed under the **MIT License**.
+
+See the [LICENSE](LICENSE) file for details.

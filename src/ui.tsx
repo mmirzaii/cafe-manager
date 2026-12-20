@@ -30,11 +30,11 @@ export const ErrorState = ({ message, onRetry }: { message: string; onRetry?: ()
 
 /** ورودی عددی با جداکننده سه‌رقمی هنگام تایپ. مقدار (value/onChange) رشته‌ی فرمت‌شده است؛ برای ذخیره حتماً با num() به عدد واقعی تبدیل شود.
  *  ارقام فارسی/عربی پذیرفته می‌شوند؛ مکان‌نما هنگام تایپ، ویرایش وسط عدد و پاک‌کردن حفظ می‌شود. */
-type NProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number; onChange: (v: string) => void; decimal?: boolean };
-export function NumericInput({ value, onChange, decimal = false, className = 'inp', ...rest }: NProps) {
+type NProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string | number; onChange: (v: string) => void; decimal?: boolean; maxDecimals?: number };
+export function NumericInput({ value, onChange, decimal = false, maxDecimals, className = 'inp', ...rest }: NProps) {
   const ref = useRef<HTMLInputElement>(null); const caret = useRef<number | null>(null);
-  const shown = formatValue(value, decimal);
+  const shown = formatValue(value, decimal, maxDecimals);
   useLayoutEffect(() => { const el = ref.current; if (caret.current !== null && el && document.activeElement === el) { el.setSelectionRange(caret.current, caret.current); } caret.current = null; });
-  return <input {...rest} ref={ref} className={className} dir="ltr" style={{ textAlign: String(className).includes('text-center') ? 'center' : 'end' }} inputMode={decimal ? 'decimal' : 'numeric'} value={shown}
-    onChange={e => { const r = handleEdit(shown, e.target.value, e.target.selectionStart ?? e.target.value.length, decimal); caret.current = r.caret; onChange(r.text); }} />;
+  return <input {...rest} ref={ref} className={className} dir="ltr" style={{ textAlign: String(className).includes('text-center') ? 'center' : 'end' }} inputMode={decimal && maxDecimals !== 0 ? 'decimal' : 'numeric'} value={shown}
+    onChange={e => { const r = handleEdit(shown, e.target.value, e.target.selectionStart ?? e.target.value.length, decimal, maxDecimals); caret.current = r.caret; onChange(r.text); }} />;
 }
