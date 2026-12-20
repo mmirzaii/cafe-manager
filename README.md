@@ -278,7 +278,11 @@ npx @capacitor/assets generate --android
 
 ## Screenshots
 
-\<div align="center">   \<table>     \<tr>       \<td align="center">         \<img src="docs/screenshots/dashboard-en.jpg" width="300" alt="Dashboard" />         \<br />         \<b>Dashboard\</b>       \</td>       \<td align="center">         \<img src="docs/screenshots/inventory-en.jpg" width="300" alt="Inventory" />         \<br />         \<b>Inventory\</b>       \</td>     \</tr>     \<tr>       \<td align="center">         \<img src="docs/screenshots/orders-en.jpg" width="300" alt="Orders" />         \<br />         \<b>Orders\</b>       \</td>       \<td align="center">         \<img src="docs/screenshots/reports-en.jpg" width="300" alt="Reports" />         \<br />         \<b>Reports\</b>       \</td>     \</tr>   \</table> \</div>
+\<div align="center">
+
+\<table> \<tr> \<td align="center" width="50%"> \<img src="docs/screenshots/dashboard-en.jpg" width="100%" alt="Dashboard" /> \<br /> \<strong>Dashboard\</strong> \</td> \<td align="center" width="50%"> \<img src="docs/screenshots/inventory-en.jpg" width="100%" alt="Inventory" /> \<br /> \<strong>Inventory\</strong> \</td> \</tr> \<tr> \<td align="center" width="50%"> \<img src="docs/screenshots/orders-en.jpg" width="100%" alt="Orders" /> \<br /> \<strong>Orders\</strong> \</td> \<td align="center" width="50%"> \<img src="docs/screenshots/reports-en.jpg" width="100%" alt="Reports" /> \<br /> \<strong>Reports\</strong> \</td> \</tr> \</table>
+
+\</div>
 
 ## Fonts & Licenses
 
