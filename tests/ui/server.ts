@@ -10,9 +10,11 @@ createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) {
       const b = await body(req); const j = () => JSON.parse(b.toString() || '{}');
-      if (url.pathname === '/api/reset') { db = url.searchParams.get('seed') === '110' ? await build110() : await openDb(); captured.delivered = []; captured.safety = []; return send(200, { ok: true }); }
+      if (url.pathname === '/api/reset') { db = url.searchParams.get('seed') === '110' ? await build110() : await openDb();
+        const sl = url.searchParams.get('lang'), sc = url.searchParams.get('cal'); if (sl && sc) { await db.ddl(['CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)']); await db.tx([{ statement: 'INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', values: ['setting.lang', sl] }, { statement: 'INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)', values: ['setting.calendar', sc] }]); }
+        /* کاربری که از قبل تنظیم ذخیره کرده */ captured.delivered = []; captured.safety = []; return send(200, { ok: true }); }
       if (url.pathname === '/api/captured') return send(200, { delivered: captured.delivered.map((d: any) => ({ name: d.name, size: d.size })), safety: captured.safety.map((s: any) => ({ path: s.path, size: s.size })) });
-      if (url.pathname === '/api/lastfile') { const d = captured.delivered.at(-1); writeFileSync(join(OUT, 'last-' + d.name), d.data); return send(200, { path: join(OUT, 'last-' + d.name) }); }
+      if (url.pathname === '/api/lastfile') { const ix = url.searchParams.get('i'); const d = ix !== null ? captured.delivered[+ix] : captured.delivered.at(-1); writeFileSync(join(OUT, 'last-' + d.name), d.data); return send(200, { path: join(OUT, 'last-' + d.name) }); }
       if (url.pathname === '/api/safety') { const x = j(); captured.safety.push({ path: x.path, size: x.text.length, text: x.text }); return send(200, {}); }
       if (url.pathname === '/api/deliver') { captured.delivered.push({ name: url.searchParams.get('name'), size: b.length, data: b }); return send(200, {}); }
       if (url.pathname === '/api/open') return send(200, {});

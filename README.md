@@ -17,12 +17,21 @@ Cafe Manager با هدف ساده‌سازی مدیریت روزانه کافه 
 - رابط کاربری فارسی
 - پشتیبانی از نسخه اندروید
 
+## تازه‌های نسخه 1.2.1
+
+جزئیات کامل در [CHANGELOG.md](CHANGELOG.md).
+
+- **ده واحد پول** (دلار، یورو، پوند، تومان، درهم، لیر، دلار کانادا و استرالیا، فرانک، ین) با انتخاب در تنظیمات — فقط نمایشی، بدون تبدیل عدد. پیش‌فرض نصب تازه دلار؛ کاربران موجود «تومان» می‌مانند.
+- **پوند و اونس** (وزنی) کنار کیلوگرم و گرم، با تبدیل دقیق و محاسبه‌ی درست هزینه بین واحدهای وزن مختلف.
+- **انتخاب‌گر ساعت اختصاصی** هم‌سبک انتخاب‌گر تاریخ (به‌جای انتخاب‌گر پیش‌فرض اندروید) و انتخاب تاریخ در فرم سفارش.
+- پشتیبان‌ها (JSON/Excel) واحد پول را هم نگه می‌دارند و پشتیبان نسخه‌های قبل بازیابی می‌شوند.
+
 ## تازه‌های نسخه 1.2.0
 
 جزئیات کامل، مهاجرت داده‌ها و محدودیت‌های شناخته‌شده در [CHANGELOG.md](CHANGELOG.md).
 
 - **فارسی و انگلیسی** کامل (راست‌به‌چپ / چپ‌به‌راست)، با فونت جدا برای هر زبان؛ تغییر زبان فوری است و بعد از راه‌اندازی مجدد حفظ می‌شود.
-- **صفحه‌ی تنظیمات** (آیکون چرخ‌دنده‌ی بالای صفحه): زبان، تقویم، ظاهر و تایپوگرافی، نسخه‌ی برنامه.
+- **صفحه‌ی تنظیمات** (آیکون چرخ‌دنده‌ی بالای صفحه؛ با کلیک دوباره بسته می‌شود): زبان، تقویم، درباره‌ی برنامه. پیش‌فرض نصب تازه انگلیسی + میلادی است؛ کاربران موجود تنظیم خودشان را نگه می‌دارند.
 - **تقویم شمسی و میلادی** در کل برنامه، با انتخاب‌گر تاریخ اختصاصی (دیگر تقویم میلادی پیش‌فرض اندروید باز نمی‌شود). تاریخ‌ها همیشه به‌صورت میلادی (ISO) ذخیره می‌شوند؛ تغییر تقویم هیچ داده‌ای را عوض نمی‌کند.
 - **گزارش‌ها**: انتخاب بازه با دو انتخاب‌گر تاریخ (با جلوگیری از بازه‌ی نامعتبر)، میان‌بُر «۷ روز / ۳۰ روز / این ماه» و ناوبری ماه.
 - **نمودارها** تاریخ واقعی نشان می‌دهند (مثل `07/09`؛ راهنمای نمودار: `1405/09/07`) و روزهای بدون فروش با صفر پر می‌شوند.
@@ -226,38 +235,26 @@ npx @capacitor/assets generate --android
   <table>
     <tr>
       <td align="center">
-        <img src="docs/screenshots/dashboard.jpg" width="300" alt="Dashboard" />
+        <img src="docs/screenshots/dashboard-fa.jpg" width="300" alt="Dashboard" />
         <br />
         <b>Dashboard</b>
       </td>
       <td align="center">
-        <img src="docs/screenshots/products.jpg" width="300" alt="Products" />
-        <br />
-        <b>Products</b>
-      </td>
-    </tr>
-    <tr>
-      <td align="center">
-        <img src="docs/screenshots/inventory.jpg" width="300" alt="Inventory" />
+        <img src="docs/screenshots/inventory-fa.jpg" width="300" alt="Inventory" />
         <br />
         <b>Inventory</b>
       </td>
-      <td align="center">
-        <img src="docs/screenshots/orders.jpg" width="300" alt="Reports" />
-        <br />
-        <b>Orders</b>
-      </td>
     </tr>
     <tr>
       <td align="center">
-        <img src="docs/screenshots/reports.jpg" width="300" alt="reports" />
+        <img src="docs/screenshots/setting-fa.jpg" width="300" alt="Setting" />
         <br />
-        <b>Reports</b>
+        <b>Setting</b>
       </td>
       <td align="center">
-        <img src="docs/screenshots/reports2.jpg" width="300" alt="Reports" />
+        <img src="docs/screenshots/reports-fa.jpg" width="300" alt="Reports" />
         <br />
-        <b>Continued reports</b>
+        <b>Reports</b>
       </td>
     </tr>
   </table>

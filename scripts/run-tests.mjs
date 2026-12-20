@@ -1,6 +1,4 @@
-
-// اجرای تست‌ها با esbuild و node --test
-import { build } from 'esbuild';
+﻿import { build } from 'esbuild';
 import { readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, basename } from 'node:path';
@@ -22,8 +20,11 @@ await build({
   format: 'esm',
   outExtension: { '.js': '.mjs' },
   external: ['node:*'],
-  nodePaths: (process.env.NODE_PATH || '').split(':').filter(Boolean),
+  nodePaths: (process.env.NODE_PATH || '')
+    .split(process.platform === 'win32' ? ';' : ':')
+    .filter(Boolean),
   logLevel: 'error',
+  sourcemap: 'inline',
   banner: {
     js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);"
   }
@@ -35,10 +36,9 @@ const testFiles = files.map(f =>
 
 const r = spawnSync(
   process.execPath,
-  ['--test', '--no-warnings', '--test-reporter=spec', ...testFiles],
+  ['--enable-source-maps', '--test', '--no-warnings', '--test-reporter=spec', ...testFiles],
   { stdio: 'inherit' }
 );
 
 rmSync(out, { recursive: true, force: true });
-
 process.exit(r.status ?? 1);

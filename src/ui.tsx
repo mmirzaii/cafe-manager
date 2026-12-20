@@ -2,8 +2,9 @@ import { InputHTMLAttributes, ReactNode, useEffect, useLayoutEffect, useRef } fr
 import { formatValue, handleEdit } from './lib/numinput'; import { t } from './i18n';
 
 /** پنجره‌ی پایین‌صفحه (bottom sheet). با Esc و کلیک روی پس‌زمینه بسته می‌شود */
+const modalStack: object[] = [];   // پنجره‌های باز؛ کلید Esc فقط بالاترین (آخرین بازشده) را می‌بندد
 export const Modal = ({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) => {
-  useEffect(() => { const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h); }, [onClose]);
+  useEffect(() => { const me = {}; modalStack.push(me); const h = (e: KeyboardEvent) => e.key === 'Escape' && modalStack[modalStack.length - 1] === me && onClose(); window.addEventListener('keydown', h); return () => { window.removeEventListener('keydown', h); modalStack.splice(modalStack.indexOf(me), 1); }; }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className="bg-bg w-full max-w-xl max-h-[90vh] overflow-auto rounded-t-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3" onClick={e => e.stopPropagation()}>

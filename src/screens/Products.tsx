@@ -1,6 +1,6 @@
 import { useState } from 'react'; import { Plus, Search, RotateCcw, Trash2 } from 'lucide-react';
 import { q, tx } from '../lib/db'; import { loadProducts, Product } from '../lib/data'; import { U, Spec, compatibleUnits, lineCost, validPackSize } from '../lib/units';
-import { nf, nd, num } from '../lib/fmt'; import { Modal, Field, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { t, unitLabel, errText } from '../i18n'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks';
+import { nf, nd, num, money } from '../lib/fmt'; import { Modal, Field, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { t, unitLabel, errText } from '../i18n'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks';
 export default function Products() {
   const { alert, confirm, toast } = useDialogs(); const [s, setS] = useState(''); const [ed, setEd] = useState<any>(null); const [pick, setPick] = useState(false); const [ps2, setPs2] = useState('');
   const { data, loading, error, reload } = useLoad(async () => ({ ps: await loadProducts(), ings: await q('SELECT * FROM ingredients WHERE active=1 ORDER BY name') }), []);
@@ -32,7 +32,7 @@ export default function Products() {
       <button className="btn" aria-label={t('prod.new')} onClick={() => open()}><Plus /></button></div>
     {error ? <ErrorState message={error} onRetry={reload} /> : loading ? <Loading /> : <>
       {list.map(p => (<button key={p.id} className="card w-full text-start" onClick={() => open(p)}>
-        <div className="font-bold">{p.name}</div><div className="text-sm text-muted">{t('prod.line', { price: nf(p.sell_price), cost: nf(p.final), profit: nf(p.sell_price - p.final) })}</div></button>))}
+        <div className="font-bold">{p.name}</div><div className="text-sm text-muted">{t('prod.line', { price: money(p.sell_price), cost: money(p.final), profit: money(p.sell_price - p.final) })}</div></button>))}
       {!list.length && <EmptyState text={t('prod.empty')} />}</>}
     {ed && <Modal title={t(ed.id ? 'prod.edit' : 'prod.new')} onClose={() => setEd(null)}>
       <Field label={t('prod.name')}><input className="inp" value={ed.name} onChange={e => setEd({ ...ed, name: e.target.value })} /></Field>
@@ -45,11 +45,11 @@ export default function Products() {
         <button className="icon-btn" aria-label={t('common.delete')} onClick={() => setEd({ ...ed, items: ed.items.filter((_: any, j: number) => j !== k) })}><Trash2 size={18} className="text-error" /></button></div>); })}
       <button className="btn2 w-full" onClick={() => setPick(true)}>{t('prod.addIngredient')}</button>
       <div className="card space-y-2 text-sm !shadow-none border border-line">{ed.items.some((it: any) => lc(it) == null) && <div className="text-xs text-error">{t('prod.warnUncalculable')}</div>}
-        <div className="flex justify-between"><span>{t('prod.calcCost')}</span><b>{nf(c)}</b></div>
+        <div className="flex justify-between"><span>{t('prod.calcCost')}</span><b>{money(c)}</b></div>
         <div className="flex items-center gap-2"><span className="flex-1">{t('prod.finalCost')}</span><NumericInput className="inp !w-32" placeholder={nf(c)} value={ed.override} onChange={v => setEd({ ...ed, override: v })} />
           <button className="icon-btn" title={t('prod.reset')} aria-label={t('prod.reset')} onClick={() => setEd({ ...ed, override: '' })}><RotateCcw size={18} /></button></div>
         <div className="text-xs text-muted">{ed.override === '' ? t('prod.autoCost') : t('prod.manualCost')}</div>
-        <div className="flex justify-between"><span>{t('prod.profitEach')}</span><b className={profit < 0 ? 'text-error' : 'text-success'}>{nf(profit)}</b></div>
+        <div className="flex justify-between"><span>{t('prod.profitEach')}</span><b className={profit < 0 ? 'text-error' : 'text-success'}>{money(profit)}</b></div>
         <div className="flex justify-between"><span>{t('prod.margin')}</span><b>{sp ? nd((profit / sp) * 100) : nd(0)}%</b></div></div>
       <button className="btn w-full" onClick={save}>{t('common.save')}</button>{ed.id && <button className="btn2 w-full text-error" onClick={del}>{t('prod.delete')}</button>}</Modal>}
     {pick && <Modal title={t('prod.pickIngredient')} onClose={() => setPick(false)}><input className="inp" placeholder={t('common.search')} value={ps2} onChange={e => setPs2(e.target.value)} />

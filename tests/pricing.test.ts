@@ -33,7 +33,7 @@ test('تغییر قیمت بسته یا تعداد داخل بسته، قیمت 
 test('عدد مستقل است و زیرمجموعه ندارد', () => {
   assert.deepEqual(compatibleUnits('piece'), ['piece']);
   assert.deepEqual(compatibleUnits('pack'), ['pack', 'piece']);
-  assert.deepEqual(compatibleUnits('kg'), ['kg', 'g']);
+  assert.deepEqual(compatibleUnits('kg'), ['kg', 'g', 'lb', 'oz']);
   assert.deepEqual(compatibleUnits('L'), ['L', 'ml']);
   assert.ok(!compatible('piece', 'pack'));
   assert.equal(lineCost({ price: 1000, qty: 1, unit: 'piece' }, 3, 'piece'), 3000);

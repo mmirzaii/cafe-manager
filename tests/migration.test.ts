@@ -87,10 +87,10 @@ test('JSON نسخه 2: خروجی ← بازیابی ← خروجی، بدون �
     { statement: "INSERT INTO order_items(order_id,product_id,product_name,sell_price,unit_cost,qty) VALUES(100,1,'اسپرسو',100000,9000,1)" },
     { statement: "INSERT INTO order_extras(order_id,extra_id,extra_name,qty,unit,rate,cost) VALUES(100,1,'لیوان یک‌بارمصرف',1,'piece',2000,2000)" }]);
   const json1 = buildBackupJson(await readAll(a.q), new Date('2026-05-02T00:00:00Z'));
-  const { tables, sourceVersion } = parseBackupJson(json1); assert.equal(sourceVersion, 3);
+  const { tables, sourceVersion } = parseBackupJson(json1); assert.equal(sourceVersion, 4);
   const b = await freshV2(); await restore(b, tables);
   assert.equal(buildBackupJson(await readAll(b.q), new Date('2026-05-02T00:00:00Z')), json1);
-  assert.deepEqual(JSON.parse(json1).version, 3); assert.equal(JSON.parse(json1).appVersion, '1.2.0');
+  assert.deepEqual(JSON.parse(json1).version, 4); assert.equal(JSON.parse(json1).appVersion, '1.2.1');
 });
 test('Excel: خروجی ← بازیابی ← یکسان با JSON', { skip }, async () => {
   const a = await v1Db(); await migrate(a);
@@ -98,7 +98,7 @@ test('Excel: خروجی ← بازیابی ← یکسان با JSON', { skip }, 
     { statement: "INSERT INTO orders(id,ts,date,day,discount_pct,gross,discount_amt,net,cost,legacy) VALUES(100,?,'1405/02/01','2026-04-21',100,100000,100000,0,9000,0)", values: [NOW] },
     { statement: "INSERT INTO order_items(order_id,product_id,product_name,sell_price,unit_cost,qty) VALUES(100,1,'اسپرسو',100000,9000,1)" }]);
   const tables = await readAll(a.q); const xlsx = await buildBackupXlsx(tables, new Date('2026-05-02T00:00:00Z'));
-  const r = await parseBackupXlsx(xlsx); assert.equal(r.sourceVersion, 3);
+  const r = await parseBackupXlsx(xlsx); assert.equal(r.sourceVersion, 4);
   assert.equal(JSON.stringify(r.tables), JSON.stringify(validateTables(tables)));
   assert.equal(r.tables.extras[0].name, 'نی & درب <ویژه> "خاص"');
   const b = await freshV2(); await restore(b, r.tables);
@@ -112,13 +112,13 @@ test('فایل نامعتبر/خراب رد می‌شود (اعتبارسنجی 
   assert.throws(() => parseBackupJson(''), /backup.err.badJson/);
   assert.throws(() => parseBackupJson('[]'), /backup.err.notValid/);
   rejects({ app: 'other', version: 2, tables: {} }, /backup.err.notValid/);
-  rejects({ app: 'cafe-manager', version: 4, tables: {} }, /backup.err.newer/);
+  rejects({ app: 'cafe-manager', version: 5, tables: {} }, /backup.err.newer/);
   rejects({ app: 'cafe-manager', version: 0, tables: {} }, /backup.err.unsupportedVersion/);
   rejects({ app: 'cafe-manager', version: 1, tables: { ingredients: [] } }, /backup.err.v1Missing/);
   const g = async () => await good();
   let x = await g(); delete x.tables.orders; rejects(x, /backup.err.noTable/);
   x = await g(); x.tables.ingredients[0].qty = 0; rejects(x, /backup.err.qtyPositive/);
-  x = await g(); x.tables.ingredients[0].unit = 'oz'; rejects(x, /backup.err.unit/);
+  x = await g(); x.tables.ingredients[0].unit = 'gal'; rejects(x, /backup.err.unit/);   // «oz» از 1.2.1 واحد معتبر است
   x = await g(); x.tables.ingredients[2].pack_size = -3; rejects(x, /backup.err.packSize/);
   x = await g(); x.tables.ingredients[2].pack_size = 0; rejects(x, /backup.err.packSize/);
   x = await g(); x.tables.ingredients[2].pack_size = 12.5; rejects(x, /backup.err.notInteger/);

@@ -1,5 +1,5 @@
 import { useState } from 'react'; import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { q } from '../lib/db'; import { nf, nd } from '../lib/fmt'; import { Stat, Loading, ErrorState, EmptyState } from '../ui'; import { PRODUCT_SQL } from '../lib/reports'; import { agg } from './Dashboard';
+import { q } from '../lib/db'; import { nf, nd, money } from '../lib/fmt'; import { Stat, Loading, ErrorState, EmptyState } from '../ui'; import { PRODUCT_SQL } from '../lib/reports'; import { agg } from './Dashboard';
 import { CompareChart } from '../charts'; import { DatePicker } from '../DatePicker'; import { useLoad } from '../hooks'; import { useSettings } from '../settings'; import { t } from '../i18n';
 import { addDays, monthOfIso, monthRangeIso, shiftMonth, todayIso, ymdIn, monthTitle } from '../lib/dates'; import { toSeries } from '../lib/series'; import BackupCard from './BackupCard';
 type Range = { from: string; to: string };
@@ -26,11 +26,11 @@ export default function Reports() {
         <button className="chip bg-surface border-line" onClick={() => { const [from, to] = monthOfIso(calendar, today).range; setR({ from, to }); }}>{t('reports.thisMonth')}</button></div>
       {!valid && <p role="alert" className="text-sm text-error">{t('reports.rangeInvalid')}</p>}</div>
     {error ? <ErrorState message={error} onRetry={reload} /> : loading ? <Loading /> : valid && data && (<>
-      <div className="grid grid-cols-2 gap-3"><Stat label={t('reports.sales')} value={nf(t0.rev)} /><Stat label={t('reports.cost')} value={nf(t0.cost)} /><Stat label={t('reports.gross')} value={nf(gp)} tone="text-success" />
-        <Stat label={t('reports.margin')} value={(t0.rev ? nd((gp / t0.rev) * 100) : nd(0)) + '%'} /><Stat label={t('reports.count')} value={nf(t0.n)} /><Stat label={t('reports.discounts')} value={nf(t0.disc)} /></div>
+      <div className="grid grid-cols-2 gap-3"><Stat label={t('reports.sales')} value={money(t0.rev)} /><Stat label={t('reports.cost')} value={money(t0.cost)} /><Stat label={t('reports.gross')} value={money(gp)} tone="text-success" />
+        <Stat label={t('reports.margin')} value={(t0.rev ? nd((gp / t0.rev) * 100) : nd(0)) + '%'} /><Stat label={t('reports.count')} value={nf(t0.n)} /><Stat label={t('reports.discounts')} value={money(t0.disc)} /></div>
       <div className="card"><div className="text-sm text-muted mb-1">{t('reports.chartTitle')}</div><CompareChart data={data.series} /></div>
       <div className="card"><h2 className="font-bold">{t('reports.top')}</h2>{prods.length ? [...prods].sort((x, y) => y.n - x.n).slice(0, 5).map(p => <div key={p.name} className="flex justify-between text-sm py-1.5 border-b border-line/60 last:border-0"><span>{p.name}</span><span>{t('reports.pcs', { n: nf(p.n) })}</span></div>) : <EmptyState text={t('reports.noSales')} />}</div>
-      <div className="card"><h2 className="font-bold">{t('reports.topProfit')}</h2>{prods.length ? [...prods].sort((x, y) => y.profit - x.profit).slice(0, 5).map(p => <div key={p.name} className="flex justify-between text-sm py-1.5 border-b border-line/60 last:border-0"><span>{p.name}</span><span>{nf(p.profit)}</span></div>) : <EmptyState text={t('reports.noSales')} />}</div></>)}
+      <div className="card"><h2 className="font-bold">{t('reports.topProfit')}</h2>{prods.length ? [...prods].sort((x, y) => y.profit - x.profit).slice(0, 5).map(p => <div key={p.name} className="flex justify-between text-sm py-1.5 border-b border-line/60 last:border-0"><span>{p.name}</span><span>{money(p.profit)}</span></div>) : <EmptyState text={t('reports.noSales')} />}</div></>)}
     <BackupCard />
   </div>);
 }

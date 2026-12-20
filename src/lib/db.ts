@@ -1,14 +1,17 @@
 import { SCHEMA_V1 } from './schema'; import { buildMigration1to2, buildMigration2to3, UNIQUE_HISTORY_INDEX, insertStmt, Stmt, snapshot, verifyMigration } from './migrate';
 import { SCHEMA_VERSION } from './version'; import { fail } from './errors';
-import { TABLES, Tables, buildBackupJson, buildBackupXlsx, parseBackupJson, parseBackupXlsx, Normalized } from './backup';
+import { TABLES, Tables, buildBackupJson, buildBackupXlsx, parseBackupJson, parseBackupXlsx, Normalized, RestoredSettings } from './backup';
 import { openDriver, query, runOne, execDdl, execSet } from './driver'; import { writePrivateFile, deliverFile } from './platform';
-import { Settings, DEFAULT_SETTINGS, settingStmts, settingsFromRows, SETTINGS_SELECT, SETTINGS_PARAMS } from './settings'; import type { Lang } from './dates';
+import { Settings, DEFAULT_SETTINGS, settingStmts, restoredSettingStmts, settingsFromRows, resolveSettings, SETTINGS_SELECT, SETTINGS_PARAMS, EXISTING_INSTALL_SQL } from './settings'; import type { Lang } from './dates';
 export const q = query, run = runOne, tx = execSet;
 
 /** باز کردن دیتابیس موجود، ساخت جدول‌های ناموجود (روی دیتابیس موجود هیچ تغییری نمی‌دهد) و ارتقای نسخه‌به‌نسخه. برمی‌گرداند: تنظیمات کاربر */
 export async function initDb(): Promise<Settings> {
   await openDriver();
+  const existingInstall = (await q(EXISTING_INSTALL_SQL)).length > 0;   // باید قبل از ساخت جدول‌ها بررسی شود
   await execDdl(SCHEMA_V1);                                       // فقط CREATE ... IF NOT EXISTS
+  const init = resolveSettings(await q(SETTINGS_SELECT, SETTINGS_PARAMS), existingInstall);
+  if (init.toWrite.length) await tx(init.toWrite);                // نصب تازه: انگلیسی+میلادی ؛ نصب موجودِ بدون تنظیم: فارسی+شمسی ؛ تنظیم ذخیره‌شده: دست‌نخورده
   await migrate();
   try { await execDdl([UNIQUE_HISTORY_INDEX]); } catch { /* ایندکس تکمیلی است؛ بدون آن هم برنامه درست کار می‌کند */ }
   return loadSettings();
@@ -59,12 +62,12 @@ export async function readBackupFile(file: File): Promise<Normalized> {
   return parseBackupJson(new TextDecoder('utf-8').decode(buf));
 }
 /** جایگزینی کامل اطلاعات با جدول‌های اعتبارسنجی‌شده؛ اتمیک: در صورت هر خطا همه‌چیز به حالت قبل برمی‌گردد */
-export async function restoreTables(tables: Tables, settings?: Settings | null) {
+export async function restoreTables(tables: Tables, settings?: RestoredSettings | null) {
   try { await writePrivateFile(`safety/pre-restore-${Date.now()}.json`, buildBackupJson(await readAllTables(), new Date(), await loadSettings())); } catch { fail('backup.err.safetyCopy'); }
   const set: Stmt[] = [];
   for (const t of [...TABLES].reverse()) set.push({ statement: `DELETE FROM ${t.name}` });
   for (const t of TABLES) for (const r of tables[t.name]) set.push(insertStmt(t.name, r));
-  if (settings) set.push(...settingStmts(settings));
+  if (settings) set.push(...restoredSettingStmts(settings));   // فقط تنظیم‌های معتبرِ فایل؛ بقیه دست‌نخورده
   await tx(set);
 }
 export const counts = (t: Tables) => Object.fromEntries(TABLES.map(x => [x.name, t[x.name].length]));

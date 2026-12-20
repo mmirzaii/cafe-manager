@@ -1,12 +1,12 @@
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
-import { nf } from './lib/fmt'; import { t } from './i18n'; import { Point } from './lib/series';
+import { money } from './lib/fmt'; import { t } from './i18n'; import { Point } from './lib/series';
 const C = (k: string) => `rgb(var(--c-${k}))`;
 const axis = { tickLine: false, axisLine: false, fontSize: 11, tick: { fill: C('muted') }, interval: 'preserveStartEnd', minTickGap: 14 } as const;
 /** راهنمای نمودار: تاریخ کامل (مثل 1405/09/07) در بالا و مقدارها زیر آن */
 const Tip = ({ active, payload }: any) => active && payload?.length ? (
   <div className="bg-surface border border-line rounded-btn shadow-card px-3 py-2 text-xs space-y-1">
     <div className="font-bold">{payload[0].payload.full}</div>
-    {payload.map((p: any) => <div key={p.dataKey} className="flex justify-between gap-4"><span style={{ color: p.color }}>● {p.name}</span><b>{nf(p.value)}</b></div>)}
+    {payload.map((p: any) => <div key={p.dataKey} className="flex justify-between gap-4"><span style={{ color: p.color }}>● {p.name}</span><b>{money(p.value)}</b></div>)}
   </div>) : null;
 const Empty = () => <div className="h-40 flex items-center justify-center text-sm text-muted">{t('chart.empty')}</div>;
 const has = (d: Point[]) => d.some(p => p.rev || p.cost);

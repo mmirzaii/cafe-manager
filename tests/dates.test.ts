@@ -79,10 +79,11 @@ test('تغییر تقویم، داده‌ی ذخیره‌شده را عوض نم
   const stored = '2026-11-28'; const a = formatDate(stored, 'jalali', 'en'), b = formatDate(stored, 'gregorian', 'en');
   assert.notEqual(a, b); assert.equal(isoFromCal('jalali', ymdIn('jalali', stored)), stored); assert.equal(isoFromCal('gregorian', ymdIn('gregorian', stored)), stored);
 });
-test('تنظیمات: پیش‌فرض نسخه‌های قبل، اعتبارسنجی و ذخیره‌شدن', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { lang: 'fa', calendar: 'jalali' });
-  assert.deepEqual(sanitizeSettings({ lang: 'en', calendar: 'gregorian' }), { lang: 'en', calendar: 'gregorian' });
-  assert.deepEqual(sanitizeSettings({ lang: 'de', calendar: 5 }), DEFAULT_SETTINGS); assert.deepEqual(sanitizeSettings(null), DEFAULT_SETTINGS); assert.deepEqual(sanitizeSettings({ lang: 'en' }), { lang: 'en', calendar: 'jalali' });
+test('تنظیمات: پیش‌فرض نصب تازه، اعتبارسنجی و ذخیره‌شدن', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { lang: 'en', calendar: 'gregorian', currency: 'USD' });                 // پیش‌فرض نصب تازه
+  assert.deepEqual(sanitizeSettings({ lang: 'fa', calendar: 'jalali', currency: 'IRT' }), { lang: 'fa', calendar: 'jalali', currency: 'IRT' });
+  assert.deepEqual(sanitizeSettings({ lang: 'de', calendar: 5, currency: 'IRR' }), DEFAULT_SETTINGS); assert.deepEqual(sanitizeSettings(null), DEFAULT_SETTINGS);
+  assert.deepEqual(sanitizeSettings({ lang: 'fa' }), { lang: 'fa', calendar: 'gregorian', currency: 'USD' });
   assert.deepEqual(settingsFromRows([]), DEFAULT_SETTINGS);
-  const st = settingStmts({ lang: 'en', calendar: 'gregorian' }); assert.equal(st.length, 2);
+  assert.equal(settingStmts({ lang: 'en', calendar: 'gregorian', currency: 'EUR' }).length, 3);
 });

@@ -11,7 +11,7 @@ export const TABLE_LABELS: Record<string, L> = {
   products: { fa: 'محصولات', en: 'Products' }, recipe_items: { fa: 'دستور پخت', en: 'Recipes' }, orders: { fa: 'سفارشات', en: 'Orders' },
   order_items: { fa: 'اقلام سفارش', en: 'Order items' }, order_extras: { fa: 'موارد جانبی سفارش', en: 'Order extras' }, expenses: { fa: 'هزینه‌ها', en: 'Expenses' },
 };
-const ITEM = { id: { fa: 'شناسه', en: 'ID' }, name: { fa: 'نام', en: 'Name' }, price: { fa: 'قیمت خرید (تومان)', en: 'Purchase price (Toman)' }, qty: { fa: 'مقدار خرید', en: 'Purchase quantity' }, unit: { fa: 'واحد', en: 'Unit' },
+const ITEM = { id: { fa: 'شناسه', en: 'ID' }, name: { fa: 'نام', en: 'Name' }, price: { fa: 'قیمت خرید', en: 'Purchase price' }, qty: { fa: 'مقدار خرید', en: 'Purchase quantity' }, unit: { fa: 'واحد', en: 'Unit' },
   pack_size: { fa: 'تعداد داخل هر بسته', en: 'Units per pack' }, active: { fa: 'فعال (۱=بله)', en: 'Active (1=yes)' } };
 export const COL_LABELS: Record<string, Record<string, L>> = {
   ingredients: ITEM, extras: ITEM,
@@ -29,3 +29,6 @@ export const COL_LABELS: Record<string, Record<string, L>> = {
   expenses: { id: ITEM.id, date: { fa: 'تاریخ', en: 'Date' }, title: { fa: 'عنوان', en: 'Title' }, amount: { fa: 'مبلغ', en: 'Amount' } },
 };
 export const DISPLAY_COLS: Record<string, L> = { orders: { fa: 'تاریخ و ساعت (فقط نمایشی)', en: 'Date and time (display only)' }, price_history: { fa: 'زمان شروع اعتبار (فقط نمایشی)', en: 'Effective time (display only)' } };
+
+/** عنوان‌های قدیمی ستون‌ها (که واحد پول در آن‌ها بود) برای خواندن فایل‌های Excel ساخته‌شده توسط نسخه‌های قبلی */
+export const LABEL_ALIASES: Record<string, string[]> = { 'قیمت خرید': ['قیمت خرید (تومان)'], 'Purchase price': ['Purchase price (Toman)'] };

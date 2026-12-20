@@ -1,12 +1,12 @@
 import { useState } from 'react'; import { Plus, Search, AlertTriangle } from 'lucide-react';
-import { q, tx } from '../lib/db'; import { UNITS, U, Spec, compatible, costPerBase, unitRate, unitGroup, validPackSize, specComplete } from '../lib/units';
-import { nf, nd, num } from '../lib/fmt'; import { Modal, Field, NumericInput, Seg, EmptyState, Loading, ErrorState } from '../ui'; import { buildItemSaveStmts } from '../lib/orders';
+import { q, tx } from '../lib/db'; import { UNITS, U, Spec, compatible, costPerBase, unitRate, baseUnit, validPackSize, specComplete } from '../lib/units';
+import { nf, nd, num, money } from '../lib/fmt'; import { Modal, Field, NumericInput, Seg, EmptyState, Loading, ErrorState } from '../ui'; import { buildItemSaveStmts } from '../lib/orders';
 import { t, unitLabel, TKey, errText } from '../i18n'; import { useSettings } from '../settings'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks'; import { isoOfTs, clockOf, localizeDigits } from '../lib/dates';
 import { CoffeeBean } from '../icons';
 type Kind = 'ingredient' | 'extra';
 const TABLE: Record<Kind, string> = { ingredient: 'ingredients', extra: 'extras' };
 const specOf = (e: any): Spec => ({ price: Math.round(num(e.price)), qty: num(e.qty), unit: e.unit as U, pack_size: e.unit === 'pack' ? (e.pack === '' ? null : num(e.pack)) : null });
-const baseName = (u: U) => t(`unit.base.${unitGroup(u)}` as TKey);
+const baseName = (u: U) => t(`unit.base.${baseUnit(u)}` as TKey);
 
 /** مواد اولیه و موارد جانبی با یک فرم یکسان. هر تغییر قیمت/مقدار/واحد/تعداد داخل بسته در «تاریخچه قیمت» با زمان شروع اعتبار ثبت می‌شود. */
 export default function Ingredients() {
@@ -52,8 +52,8 @@ export default function Ingredients() {
     {error ? <ErrorState message={error} onRetry={reload} /> : loading ? <Loading /> : <>
       {list.map(r => (<button key={r.id} className="card w-full text-start space-y-0.5" onClick={() => open(r)}>
         <div className="font-bold">{r.name}</div>
-        <div className="text-sm text-muted">{t('ing.priceLine', { price: nf(r.price), qty: nd(r.qty), unit: unitLabel(r.unit) })}{r.unit === 'pack' && r.pack_size ? ` ${t('ing.packLine', { n: nf(r.pack_size) })}` : ''}</div>
-        {sub(r) != null ? <div className="text-xs text-accent">{t('ing.perBase', { price: nf(sub(r)!), unit: baseName(r.unit) })}</div>
+        <div className="text-sm text-muted">{t('ing.priceLine', { price: money(r.price), qty: nd(r.qty), unit: unitLabel(r.unit) })}{r.unit === 'pack' && r.pack_size ? ` ${t('ing.packLine', { n: nf(r.pack_size) })}` : ''}</div>
+        {sub(r) != null ? <div className="text-xs text-accent">{t('ing.perBase', { price: money(sub(r)!), unit: baseName(r.unit) })}</div>
           : <div className="text-xs text-error flex items-center gap-1"><AlertTriangle size={14} />{t('ing.noPackSize')}</div>}</button>))}
       {!list.length && <EmptyState text={t(kind === 'extra' ? 'ing.emptyExtras' : 'ing.emptyIngredients')} />}</>}
     {ed && sp && <Modal title={t(ed.id ? (kind === 'extra' ? 'ing.editExtra' : 'ing.editIngredient') : (kind === 'extra' ? 'ing.newExtra' : 'ing.newIngredient'))} onClose={() => setEd(null)}>
@@ -65,18 +65,18 @@ export default function Ingredients() {
       {ed.unit === 'pack' && <Field label={t('ing.packSize')} hint={t('ing.packSizeHint')}><NumericInput value={ed.pack} onChange={v => setEd({ ...ed, pack: v })} placeholder={t('ing.packSizePh')} /></Field>}
       <div className="card text-sm space-y-1 !shadow-none border border-line">
         {sp.unit === 'pack' ? (specComplete(sp) && sp.price >= 0
-          ? <><div className="flex justify-between"><span>{t('ing.perPack')}</span><b>{nf(unitRate(sp, 'pack') ?? 0)} {t('common.toman')}</b></div>
-            <div className="flex justify-between"><span>{t('ing.perPiece')}</span><b className="text-accent">{nf(unitRate(sp, 'piece') ?? 0)} {t('common.toman')}</b></div></>
+          ? <><div className="flex justify-between"><span>{t('ing.perPack')}</span><b>{money(unitRate(sp, 'pack') ?? 0)}</b></div>
+            <div className="flex justify-between"><span>{t('ing.perPiece')}</span><b className="text-accent">{money(unitRate(sp, 'piece') ?? 0)}</b></div></>
           : <div className="text-muted">{t('ing.previewPackHint')}</div>)
           : (specComplete(sp) && sp.price >= 0
-            ? <div className="flex justify-between"><span>{t('ing.perBaseLabel', { unit: baseName(sp.unit) })}</span><b className="text-accent">{nf(costPerBase(sp) ?? 0)} {t('common.toman')}</b></div>
+            ? <div className="flex justify-between"><span>{t('ing.perBaseLabel', { unit: baseName(sp.unit) })}</span><b className="text-accent">{money(costPerBase(sp) ?? 0)}</b></div>
             : <div className="text-muted">{t('ing.previewHint', { unit: baseName(sp.unit) })}</div>)}
       </div>
       <button className="btn w-full" onClick={save}>{t('common.save')}</button>
       {ed.id && <button className="btn2 w-full text-error" onClick={del}>{t('common.delete')}</button>}
       {hist.length > 0 && <details className="card text-sm !shadow-none border border-line"><summary className="font-bold cursor-pointer min-h-[var(--touch)] flex items-center">{t('ing.history', { n: nf(hist.length) })}</summary>
         <div className="space-y-1 mt-2">{hist.map(h => <div key={h.id} className="flex justify-between gap-2"><span className="text-muted">{when(h.effective_at)}</span>
-          <span>{t('ing.priceLine', { price: nf(h.price), qty: nd(h.qty), unit: unitLabel(h.unit) })}{h.pack_size ? ` ${t('ing.packLineShort', { n: nf(h.pack_size) })}` : ''}</span></div>)}</div></details>}
+          <span>{t('ing.priceLine', { price: money(h.price), qty: nd(h.qty), unit: unitLabel(h.unit) })}{h.pack_size ? ` ${t('ing.packLineShort', { n: nf(h.pack_size) })}` : ''}</span></div>)}</div></details>}
     </Modal>}
     {!ed && kind === 'ingredient' && !rows.length && !loading && !error && <div className="text-center text-muted"><CoffeeBean className="mx-auto opacity-30" size={40} /></div>}
   </div>);

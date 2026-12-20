@@ -25,13 +25,13 @@ test('هیچ متن فارسی‌ای بیرون از src/i18n در کد نیس�
 });
 test('هر کلید ترجمه‌ای که در کد استفاده شده تعریف شده است', () => {
   const used = new Set<string>(); const re = /['"`]((?:@table\.)?(?:app|common|nav|dash|chart|ing|prod|sales|order|reports|settings|backup|date|lang|calendar|db|table|unit)\.[A-Za-z0-9_.]+)['"`]/g;
-  for (const f of files('src')) { if (f.includes('/i18n/')) continue; for (const m of readFileSync(f, 'utf8').matchAll(re)) used.add(m[1].replace('@', '')); }
+  for (const f of files('src')) { if (f.replace(/\\/g, '/').includes('/i18n/')) continue; for (const m of readFileSync(f, 'utf8').matchAll(re)) used.add(m[1].replace('@', '')); }
   const missing = [...used].filter(k => !(k in fa)); assert.deepEqual(missing, []);
-  for (const u of Object.keys(UNITS)) assert.ok(`unit.${u}` in fa, u); for (const g of ['m', 'v', 'c']) assert.ok(`unit.base.${g}` in fa);
+  for (const u of Object.keys(UNITS)) assert.ok(`unit.${u}` in fa, u); for (const g of ['g', 'oz', 'ml', 'piece']) assert.ok(`unit.base.${g}` in fa);
   for (const tb of TABLES) assert.ok(`table.${tb.name}` in fa, tb.name);
 });
 test('کلیدهای استفاده‌نشده‌ی دیکشنری وجود ندارد (کد مرده)', () => {
-  const src = files('src').filter(f => !f.includes('/i18n/')).map(f => readFileSync(f, 'utf8')).join('\n'); const dyn = /^(unit\.|table\.|backup\.err\.)/;
+  const src = files('src').filter(f => !f.replace(/\\/g, '/').includes('/i18n/')).map(f => readFileSync(f, 'utf8')).join('\n'); const dyn = /^(unit\.|table\.|backup\.err\.|currency\.)/;
   assert.deepEqual(Object.keys(fa).filter(k => !dyn.test(k) && !src.includes(`'${k}'`) && !src.includes(`"${k}"`) && !src.includes('`' + k + '`')), []);
 });
 test('تغییر زبان: t، جهت صفحه، واحدها و اعداد', () => {

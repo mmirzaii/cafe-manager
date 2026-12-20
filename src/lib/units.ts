@@ -1,9 +1,14 @@
-// g: m=جرم v=حجم c=شمارشی
-// ساختار واحدها:  کیلوگرم → گرم ،  لیتر → میلی‌لیتر ،  بسته → عدد (به اندازه «تعداد داخل بسته») ،  عدد → مستقل و بدون زیرمجموعه
+// g: m=جرم v=حجم c=شمارشی ؛ f = ضریب نسبت به واحد پایه‌ی همان گروه (جرم: گرم ، حجم: میلی‌لیتر)
+// جرم متریک:  1 کیلوگرم = 1000 گرم                      جرم امپریال:  1 پوند (lb) = 16 اونس (oz)
+// ضریب‌های امپریال دقیق‌اند (تعریف بین‌المللی): 1 lb = 453.59237 g  و  1 oz = 28.349523125 g (= 453.59237 / 16)
+// اونس این‌جا «اونس وزنی» است، نه اونس مایع (fl oz) که جزو این برنامه نیست.
+// حجم: 1 لیتر = 1000 میلی‌لیتر ؛ شمارشی: بسته → عدد (به اندازه «تعداد داخل بسته») ، عدد مستقل و بدون زیرمجموعه
+export const LB_IN_G = 453.59237, OZ_IN_G = 28.349523125;
 export const UNITS = {
-  kg: { g: 'm', f: 1000 }, g: { g: 'm', f: 1 },
-  L: { g: 'v', f: 1000 }, ml: { g: 'v', f: 1 },
-  pack: { g: 'c', f: 1 }, piece: { g: 'c', f: 1 },
+  kg: { g: 'm', f: 1000, sys: 'metric' }, g: { g: 'm', f: 1, sys: 'metric' },
+  lb: { g: 'm', f: LB_IN_G, sys: 'imperial' }, oz: { g: 'm', f: OZ_IN_G, sys: 'imperial' },
+  L: { g: 'v', f: 1000, sys: 'metric' }, ml: { g: 'v', f: 1, sys: 'metric' },
+  pack: { g: 'c', f: 1, sys: 'count' }, piece: { g: 'c', f: 1, sys: 'count' },
 } as const;
 export type U = keyof typeof UNITS;
 export const isUnit = (u: any): u is U => typeof u === 'string' && Object.prototype.hasOwnProperty.call(UNITS, u);
@@ -19,9 +24,8 @@ export const compatible = (a: U, b: U) => {
 };
 export const compatibleUnits = (a: U) => (Object.keys(UNITS) as U[]).filter(u => compatible(a, u));
 
-/** گروه واحد: m=جرم v=حجم c=شمارشی (برای انتخاب عنوان «قیمت هر گرم/میلی‌لیتر/عدد»؛ متن در i18n) */
-export const unitGroup = (u: U) => UNITS[u].g;
-export const baseUnit = (u: U): U => UNITS[u].g === 'm' ? 'g' : UNITS[u].g === 'v' ? 'ml' : 'piece';
+/** کوچک‌ترین واحد هم‌سامانه (برای «قیمت هر …»): kg/g ← گرم ، lb/oz ← اونس ، L/ml ← میلی‌لیتر ، بسته/عدد ← عدد */
+export const baseUnit = (u: U): U => (UNITS[u].g === 'm' ? (UNITS[u].sys === 'imperial' ? 'oz' : 'g') : UNITS[u].g === 'v' ? 'ml' : 'piece');
 
 export const validPackSize = (n: any) => typeof n === 'number' && Number.isInteger(n) && n > 0;
 /** آیا مشخصات کامل است؟ (واحد «بسته» بدون تعداد داخل بسته ناقص است) */

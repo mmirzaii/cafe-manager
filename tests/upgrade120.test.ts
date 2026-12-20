@@ -62,28 +62,28 @@ test('ایندکس یکتای تاریخچه روی داده‌ی بدون تک�
 async function export110(d: Db) { const t: Tables = {}; for (const x of TABLES) if (x.name !== 'sales') t[x.name] = await d.q(`SELECT * FROM ${x.name} ORDER BY id`); return t; }
 test('پشتیبان JSON ساخته‌شده توسط 1.1.0 (قالب 2، بدون day) در 1.2.0 بازیابی می‌شود', { skip }, async () => {
   const d = await build110(); const t = await export110(d); const text = JSON.stringify({ app: 'cafe-manager', version: 2, appVersion: '1.1.0', exportedAt: '2026-05-01T00:00:00Z', tables: t });
-  const r = parseBackupJson(text); assert.equal(r.sourceVersion, 2); assert.equal(r.settings, null);
+  const r = parseBackupJson(text); assert.equal(r.sourceVersion, 2); assert.deepEqual(r.settings, { currency: 'IRT' }); assert.equal(r.legacyCurrency, true);   // قالب قدیمی: فقط ارز (تومان)؛ زبان و تقویم دست‌نخورده
   assert.equal(r.tables.orders.length, t.orders.length); for (const o of r.tables.orders) assert.equal(o.day, jalaliStrToIso(o.date));
   assert.equal(r.tables.orders.reduce((a: number, o: any) => a + o.net, 0), t.orders.reduce((a: number, o: any) => a + o.net, 0));
   assert.deepEqual(r.tables.ingredients, t.ingredients.map(({ ...x }: any) => x));          // ماده‌ها بدون تغییر
   // و دوباره به‌صورت قالب 3 خروجی می‌گیرد
-  assert.equal(JSON.parse(buildBackupJson(r.tables, new Date(0), { lang: 'en', calendar: 'gregorian' })).settings.lang, 'en');
+  assert.equal(JSON.parse(buildBackupJson(r.tables, new Date(0), { lang: 'en', calendar: 'gregorian', currency: 'USD' })).settings.lang, 'en');
 });
 test('پشتیبان Excel ساخته‌شده توسط 1.1.0 (برچسب فارسی، قالب 2، بدون ستون روز) بازیابی می‌شود', { skip }, async () => {
   const d = await build110(); const t = await export110(d);
   // دقیقاً ساختار 1.1.0: شیت اطلاعات با version=2 و عنوان فارسی؛ ستون «روز (میلادی)» وجود ندارد
   const sheets: any[] = [{ name: INFO_SHEET.fa, rows: [['کلید', 'مقدار'], ['app', 'cafe-manager'], ['version', 2], ['appVersion', '1.1.0'], ['exportedAt', '2026-05-01T00:00:00Z']] }];
-  for (const x of TABLES) { const cols = x.cols.filter(c => c[0] !== 'day'); sheets.push({ name: TABLE_LABELS[x.name].fa, rows: [cols.map(c => COL_LABELS[x.name][c[0]].fa), ...t[x.name].map((r: any) => cols.map(c => r[c[0]] ?? null))] }); }
+  for (const x of TABLES) { const cols = x.cols.filter(c => c[0] !== 'day'); sheets.push({ name: TABLE_LABELS[x.name].fa, rows: [cols.map(c => (c[0] === 'price' ? 'قیمت خرید (تومان)' : COL_LABELS[x.name][c[0]].fa)), ...t[x.name].map((r: any) => cols.map(c => r[c[0]] ?? null))] }); }
   const r = await parseBackupXlsx(await writeXlsx(sheets)); assert.equal(r.sourceVersion, 2);
   assert.equal(r.tables.orders.length, t.orders.length); assert.ok(r.tables.orders.every((o: any) => o.day === jalaliStrToIso(o.date)));
   assert.equal(r.tables.order_extras.length, t.order_extras.length);
 });
 test('پشتیبان 1.2.0: JSON و Excel (فارسی و انگلیسی) شامل همه‌چیز + تنظیمات و بازیابی یکسان', { skip }, async () => {
   const d = await build110(); await upgradeTo3(d); const tables = validateTables(await (async () => { const t: Tables = {}; for (const x of TABLES) t[x.name] = await d.q(`SELECT * FROM ${x.name} ORDER BY id`); return t; })());
-  const settings = { lang: 'en' as const, calendar: 'gregorian' as const };
-  const j = parseBackupJson(buildBackupJson(tables, new Date(0), settings)); assert.equal(j.sourceVersion, 3); assert.deepEqual(j.settings, settings); assert.deepEqual(j.tables, tables);
+  const settings = { lang: 'en' as const, calendar: 'gregorian' as const, currency: 'EUR' as const };
+  const j = parseBackupJson(buildBackupJson(tables, new Date(0), settings)); assert.equal(j.sourceVersion, 4); assert.deepEqual(j.settings, settings); assert.deepEqual(j.tables, tables);
   for (const lang of ['fa', 'en'] as const) {
-    const x = await parseBackupXlsx(await buildBackupXlsx(tables, new Date(0), 'uint8array', lang, settings)); assert.equal(x.sourceVersion, 3); assert.deepEqual(x.settings, settings); assert.deepEqual(x.tables, tables);
+    const x = await parseBackupXlsx(await buildBackupXlsx(tables, new Date(0), 'uint8array', lang, settings)); assert.equal(x.sourceVersion, 4); assert.deepEqual(x.settings, settings); assert.deepEqual(x.tables, tables);
   }
   assert.ok(tables.price_history.length >= 8 && tables.order_extras.length === 30);        // تاریخچه و snapshot سفارش‌ها در پشتیبان هست
 });

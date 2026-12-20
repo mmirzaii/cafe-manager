@@ -1,5 +1,5 @@
 // قالب فایل پشتیبان (JSON و Excel)، تشخیص نسخه، تبدیل نسخه‌های 1 و 2 → 3 و اعتبارسنجی کامل (خالص؛ بدون دیتابیس)
-// نسخه‌های قالب: 1 = برنامه 1.0.0 ، 2 = برنامه 1.1.0 ، 3 = برنامه 1.2.0 (ستون orders.day + تنظیمات)
+// نسخه‌های قالب: 1 = برنامه 1.0.0 ، 2 = برنامه 1.1.0 ، 3 = برنامه 1.2.0 (ستون orders.day + تنظیمات زبان/تقویم) ، 4 = برنامه 1.2.1 (واحد پول در تنظیمات)
 import { isUnit, compatible, validPackSize, U } from './units';
 import { legacyOrders, seedHistory, dedupeHistory } from './convert';
 import { validPct } from './pricing';
@@ -8,11 +8,11 @@ import { isValidIso, jalaliStrToIso, isoOfTs, isoToJalaliStr, clockOf } from './
 import { readXlsx, writeXlsx, Sheet } from './xlsx';
 import { APP_VERSION } from './version';
 import { fail } from './errors';
-import { Settings, sanitizeSettings, SETTING_KEYS } from './settings';
-import { TABLE_LABELS, COL_LABELS, INFO_SHEET, INFO_NOTE, INFO_HEAD, INFO_NOTE_KEY, DISPLAY_COLS } from '../i18n/backupLabels';
+import { Settings, isLang, isCalendar, SETTING_KEYS } from './settings'; import { isCurrency, LEGACY_CURRENCY } from './currency';
+import { TABLE_LABELS, COL_LABELS, LABEL_ALIASES, INFO_SHEET, INFO_NOTE, INFO_HEAD, INFO_NOTE_KEY, DISPLAY_COLS } from '../i18n/backupLabels';
 import type { Lang } from '../i18n/names';
 
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 type T = 'int' | 'real' | 'text';
 /** [کلید ستون، نوع، nullable، از کدام نسخه‌ی قالب وجود دارد] */
 type Col = [key: string, type: T, nullable: boolean, since?: number];
@@ -31,7 +31,9 @@ export const TABLES: { name: string; cols: Col[] }[] = [
   { name: 'expenses', cols: [c('id', 'int'), c('date', 'text'), c('title', 'text', true), c('amount', 'int')] },
 ];
 export type Tables = Record<string, any[]>;
-export interface Normalized { tables: Tables; sourceVersion: number; settings: Settings | null; }
+/** تنظیماتی که در پشتیبان بوده و هنگام بازیابی اعمال می‌شود (فقط موارد معتبر؛ بقیه دست‌نخورده می‌ماند) */
+export type RestoredSettings = Partial<Settings>;
+export interface Normalized { tables: Tables; sourceVersion: number; settings: RestoredSettings | null; /** پشتیبان واحد پول نداشت (یا نامعتبر بود) ← مبالغ قدیمی «تومان» بودند و همان ثبت می‌شود */ legacyCurrency: boolean; }
 const tk = (name: string) => '@table.' + name;
 
 function coerce(v: any, [key, type, nullable]: Col, table: string, row: number) {
@@ -114,13 +116,22 @@ export function validateTables(input: Tables): Tables {
 const withDay = (orders: any[]) => orders.map(o => (o && typeof o === 'object' && (o.day === undefined || o.day === null || o.day === '') ? { ...o, day: jalaliStrToIso(String(o.date ?? '')) ?? (Number.isFinite(o.ts) ? isoOfTs(o.ts) : undefined) } : o));
 
 /** هر ساختار شناخته‌شده (JSON قالب 1، 2 یا 3) ← جدول‌های قالب 3 اعتبارسنجی‌شده */
+/** تنظیمات داخل فایل ← فقط موارد معتبر. واحد پول: اگر در فایل نبود/نامعتبر بود ← تومان (همان واحدی که مبالغ نسخه‌های قبلی داشتند؛ هرگز خودکار دلار نمی‌شود) */
+function readSettings(raw: any, version: number): { settings: RestoredSettings; legacyCurrency: boolean } {
+  const o = raw && typeof raw === 'object' ? raw : {}; const settings: RestoredSettings = {};
+  if (isLang(o.lang)) settings.lang = o.lang; if (isCalendar(o.calendar)) settings.calendar = o.calendar;
+  const ok = version >= 4 && isCurrency(o.currency); settings.currency = ok ? o.currency : LEGACY_CURRENCY;
+  return { settings, legacyCurrency: !ok };
+}
+/** هر ساختار شناخته‌شده (JSON قالب 1 تا 4) ← جدول‌های قالب جاری اعتبارسنجی‌شده */
 export function normalizeBackup(d: any, now = Date.now()): Normalized {
   if (!d || typeof d !== 'object' || d.app !== 'cafe-manager' || typeof d.tables !== 'object' || !d.tables) fail('backup.err.notValid');
   const v = Number(d.version);
   if (v > BACKUP_VERSION) fail('backup.err.newer', { v });
-  const settings = d.settings && typeof d.settings === 'object' ? sanitizeSettings(d.settings) : null;
-  if (v === 3) return { tables: validateTables(d.tables), sourceVersion: 3, settings };
-  if (v === 2) { const t = d.tables; return { tables: validateTables({ ...t, orders: Array.isArray(t.orders) ? withDay(t.orders) : t.orders }), sourceVersion: 2, settings }; }
+  if (!(v >= 1)) return fail('backup.err.unsupportedVersion');
+  const { settings, legacyCurrency } = readSettings(d.settings, v);
+  if (v >= 3) return { tables: validateTables(d.tables), sourceVersion: v, settings, legacyCurrency };
+  if (v === 2) { const t = d.tables; return { tables: validateTables({ ...t, orders: Array.isArray(t.orders) ? withDay(t.orders) : t.orders }), sourceVersion: 2, settings, legacyCurrency }; }
   if (v !== 1) return fail('backup.err.unsupportedVersion');
   const t = d.tables; for (const n of ['ingredients', 'products', 'recipe_items', 'sales', 'sale_items']) if (!Array.isArray(t[n])) fail('backup.err.v1Missing', { name: n });
   const at = Date.parse(d.exportedAt); const stamp = Number.isFinite(at) ? at : now;
@@ -131,7 +142,7 @@ export function normalizeBackup(d: any, now = Date.now()): Normalized {
     products: t.products, recipe_items: t.recipe_items,
     orders: lg.orders, order_items: lg.order_items.map((r, i) => ({ id: i + 1, ...r })), order_extras: [], expenses: Array.isArray(t.expenses) ? t.expenses : [],
   };
-  return { tables: validateTables(v3), sourceVersion: 1, settings: null };
+  return { tables: validateTables(v3), sourceVersion: 1, settings, legacyCurrency };
 }
 
 export const buildBackupJson = (tables: Tables, exportedAt = new Date(), settings?: Settings | null) =>
@@ -146,7 +157,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const stamp = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${clockOf(ms)}`; };
 export async function buildBackupXlsx(tables: Tables, exportedAt = new Date(), out: 'base64' | 'uint8array' = 'uint8array', lang: Lang = 'fa', settings?: Settings | null) {
   const info: Sheet = { name: INFO_SHEET[lang], widths: [22, 40], rows: [[INFO_HEAD[0][lang], INFO_HEAD[1][lang]], ['app', 'cafe-manager'], ['version', BACKUP_VERSION], ['appVersion', APP_VERSION], ['exportedAt', exportedAt.toISOString()],
-    ...(settings ? [[SETTING_KEYS.lang, settings.lang], [SETTING_KEYS.calendar, settings.calendar]] : []), [INFO_NOTE_KEY[lang], INFO_NOTE[lang]]] };
+    ...(settings ? [[SETTING_KEYS.lang, settings.lang], [SETTING_KEYS.calendar, settings.calendar], [SETTING_KEYS.currency, settings.currency]] : []), [INFO_NOTE_KEY[lang], INFO_NOTE[lang]]] };
   const sheets: Sheet[] = [info];
   for (const t of TABLES) {
     const extra: [string, (r: any) => string][] = t.name === 'orders' ? [[DISPLAY_COLS.orders[lang], r => `${r.day} ${clockOf(r.ts)}`]] : t.name === 'price_history' ? [[DISPLAY_COLS.price_history[lang], r => stamp(r.effective_at)]] : [];
@@ -164,10 +175,10 @@ export async function parseBackupXlsx(data: ArrayBuffer | Uint8Array, now = Date
   for (const t of TABLES) {
     const labels = TABLE_LABELS[t.name]; const sh = find([labels.fa, labels.en, t.name]); if (!sh) fail('backup.err.excelNoSheet', { sheet: labels.fa });
     const head = (sh!.rows[0] ?? []).map(h => (h == null ? '' : String(h).trim()));
-    const idx = t.cols.map(col => { const L = COL_LABELS[t.name][col[0]]; return [L.fa, L.en, col[0]].map(x => head.indexOf(x)).find(k => k >= 0) ?? -1; });
+    const idx = t.cols.map(col => { const L = COL_LABELS[t.name][col[0]]; return [L.fa, L.en, col[0], ...(LABEL_ALIASES[L.fa] ?? []), ...(LABEL_ALIASES[L.en] ?? [])].map(x => head.indexOf(x)).find(k => k >= 0) ?? -1; });
     t.cols.forEach((col, k) => { if (idx[k] < 0 && !col[2] && !(col[3] && col[3] > version)) fail('backup.err.excelNoColumn', { sheet: labels.fa, column: COL_LABELS[t.name][col[0]].fa }); });
     tables[t.name] = sh!.rows.slice(1).filter(r => r.some(v => v !== null && v !== undefined && v !== '')).map(r => Object.fromEntries(t.cols.map((col, k) => [col[0], idx[k] >= 0 ? r[idx[k]] ?? null : null])));
   }
-  const settings = kv[SETTING_KEYS.lang] || kv[SETTING_KEYS.calendar] ? sanitizeSettings({ lang: kv[SETTING_KEYS.lang], calendar: kv[SETTING_KEYS.calendar] }) : undefined;
+  const settings = kv[SETTING_KEYS.lang] || kv[SETTING_KEYS.calendar] || kv[SETTING_KEYS.currency] ? { lang: kv[SETTING_KEYS.lang], calendar: kv[SETTING_KEYS.calendar], currency: kv[SETTING_KEYS.currency] } : undefined;
   return normalizeBackup({ app: kv.app, version: kv.version, exportedAt: kv.exportedAt, tables, ...(settings ? { settings } : {}) }, now);
 }

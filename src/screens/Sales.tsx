@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'; import { Minus, Plus, Search, ChevronRight, ChevronLeft, Trash2, X } from 'lucide-react';
 import { q, tx } from '../lib/db'; import { loadCtx } from '../lib/data'; import { productCostFor } from '../lib/ctx'; import { buildOrderStmts, extraCost } from '../lib/orders';
-import { nf, num } from '../lib/fmt'; import { Modal, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { U, compatibleUnits, baseUnit, validPackSize } from '../lib/units';
+import { nf, num, money } from '../lib/fmt'; import { Modal, NumericInput, EmptyState, Loading, ErrorState } from '../ui'; import { U, compatibleUnits, baseUnit, validPackSize } from '../lib/units';
 import { extraRateAt, orderTotals, validPct } from '../lib/pricing'; import { addDays, clockOf, localizeDigits, todayIso, tsOfIso } from '../lib/dates';
-import { t, unitLabel, errText } from '../i18n'; import { useSettings } from '../settings'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks'; import { DatePicker } from '../DatePicker';
+import { t, unitLabel, errText } from '../i18n'; import { useSettings } from '../settings'; import { useDialogs } from '../dialogs'; import { useLoad } from '../hooks'; import { DatePicker } from '../DatePicker'; import { TimePicker } from '../TimePicker';
 
 interface Row { product_id: number; name: string; price: number; cost: number; qty: number; snap: boolean; }
 interface XRow { extra_id: number | null; name: string; qty: string; unit: U; rate: number | null; fresh?: boolean; }   // fresh = در همین ویرایش اضافه/عوض شده؛ قیمتش در لحظه‌ی ذخیره با تاریخچه تعیین می‌شود
@@ -34,7 +34,7 @@ export default function Sales() {
     setEd({ id: o.id, legacy: o.legacy, day: o.day, hm: clockOf(o.ts), ts: o.ts, touched: false, pct: String(o.discount_pct), rows, extras: o.extras.map((e: any) => ({ extra_id: e.extra_id, name: e.extra_name, qty: String(e.qty), unit: e.unit, rate: e.rate })) });
   };
   /** با عوض شدن ساعت سفارش فقط ردیف‌های «تازه» با قیمت همان لحظه دوباره محاسبه می‌شوند؛ ردیف‌های ثبت‌شده‌ی قبلی snapshot خودشان را نگه می‌دارند */
-  const setTime = (hm: string) => setEd((e: any) => { const n = { ...e, hm, touched: true }; const ts = tsFor(n); return { ...n, rows: e.rows.map((r: Row) => { if (r.snap) return r; const p = ctx!.products.find(x => x.id === r.product_id); return p ? { ...r, cost: costAt(p, ts) } : r; }) }; });
+  const setWhen = (patch: { day?: string; hm?: string }) => setEd((e: any) => { const n = { ...e, ...patch, touched: true }; const ts = tsFor(n); return { ...n, rows: e.rows.map((r: Row) => { if (r.snap) return r; const p = ctx!.products.find(x => x.id === r.product_id); return p ? { ...r, cost: costAt(p, ts) } : r; }) }; });
   const setQty = (pid: number, v: number) => setEd((e: any) => ({ ...e, rows: e.rows.map((r: Row) => r.product_id === pid ? { ...r, qty: Math.max(0, Math.min(9999, v || 0)) } : r) }));
   const addExtra = (x: any) => {
     if (x.unit === 'pack' && !validPackSize(x.pack_size)) return alert(t('sales.err.extraNoPack'));
@@ -71,20 +71,22 @@ export default function Sales() {
     {error ? <ErrorState message={error} onRetry={reload} /> : loading ? <Loading /> : <>
       {orders.map(o => (<button key={o.id} className="card w-full text-start space-y-1" onClick={() => openOld(o)}>
         <div className="flex justify-between items-center"><span className="text-xs text-muted">{o.legacy ? t('sales.legacy') : localizeDigits(clockOf(o.ts), lang)}</span>
-          <span className="flex items-center gap-2">{o.discount_pct > 0 && <span className="text-xs px-2 py-0.5 rounded-btn bg-accent/15 text-accent">{t('sales.discountBadge', { pct: nf(o.discount_pct) })}</span>}<b>{nf(o.net)}</b></span></div>
+          <span className="flex items-center gap-2">{o.discount_pct > 0 && <span className="text-xs px-2 py-0.5 rounded-btn bg-accent/15 text-accent">{t('sales.discountBadge', { pct: nf(o.discount_pct) })}</span>}<b>{money(o.net)}</b></span></div>
         <div className="text-sm">{summary(o)}</div>
         {o.extras.length > 0 && <div className="text-xs text-muted">+ {o.extras.map((e: any) => e.extra_name).join(lang === 'fa' ? '، ' : ', ')}</div>}</button>))}
       {!orders.length && <EmptyState text={t('sales.empty')} hint={t('sales.emptyHint')} />}</>}
     <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] inset-x-0 px-4"><div className="card max-w-xl mx-auto space-y-2 !shadow-[0_-4px_16px_rgba(60,35,15,.12)]">
-      <div className="grid grid-cols-4 gap-1 text-center text-xs"><div>{t('sales.count')}<br /><b>{nf(dayTot.n)}</b></div><div>{t('sales.sales')}<br /><b>{nf(dayTot.net)}</b></div><div>{t('sales.cost')}<br /><b>{nf(dayTot.cost)}</b></div><div>{t('sales.gross')}<br /><b className="text-success">{nf(dayTot.net - dayTot.cost)}</b></div></div>
+      <div className="grid grid-cols-4 gap-1 text-center text-xs"><div>{t('sales.count')}<br /><b>{nf(dayTot.n)}</b></div><div>{t('sales.sales')}<br /><b>{money(dayTot.net)}</b></div><div>{t('sales.cost')}<br /><b>{money(dayTot.cost)}</b></div><div>{t('sales.gross')}<br /><b className="text-success">{money(dayTot.net - dayTot.cost)}</b></div></div>
       <button className="btn w-full" onClick={openNew} disabled={!ctx}><Plus size={18} />{t('sales.new')}</button></div></div>
 
     {ed && ctx && <Modal title={t(ed.id ? 'sales.edit' : 'sales.new')} onClose={() => setEd(null)}>
       {ed.legacy === 1 && <div className="text-xs text-muted">{t('sales.legacyNote')}</div>}
-      <div className="flex items-center gap-2"><label htmlFor="otime" className="text-sm text-muted">{t('sales.time')}</label><input id="otime" type="time" className="inp !w-32" value={ed.hm} onChange={e => e.target.value && setTime(e.target.value)} /></div>
+      <div className="grid grid-cols-2 gap-2">
+        <div><div className="text-xs text-muted mb-1">{t('sales.date')}</div><DatePicker label={t('sales.date')} value={ed.day} onChange={iso => setWhen({ day: iso })} /></div>
+        <div><div className="text-xs text-muted mb-1">{t('sales.time')}</div><TimePicker label={t('sales.time')} value={ed.hm} onChange={hm => setWhen({ hm })} /></div></div>
       <div className="relative"><Search className="absolute start-3 top-3.5 text-muted" size={18} /><input className="inp ps-10" aria-label={t('sales.searchProduct')} placeholder={t('sales.searchProduct')} value={s} onChange={e => setS(e.target.value)} /></div>
       {ed.rows.filter((r: Row) => r.name.includes(s.trim()) || r.qty > 0).map((r: Row) => (<div key={r.product_id} className="card flex items-center gap-2 !p-3">
-        <div className="flex-1"><div className="font-bold">{r.name}</div><div className="text-xs text-muted">{nf(r.price)} {t('common.toman')}</div></div>
+        <div className="flex-1"><div className="font-bold">{r.name}</div><div className="text-xs text-muted">{money(r.price)}</div></div>
         <button className="btn2 !p-2 !min-w-[var(--touch)]" aria-label={t('sales.dec', { name: r.name })} onClick={() => setQty(r.product_id, r.qty - 1)}><Minus size={18} /></button>
         <NumericInput className="w-12 text-center bg-transparent font-bold" aria-label={r.name} value={r.qty === 0 ? '0' : String(r.qty)} onChange={v => setQty(r.product_id, num(v))} />
         <button className="btn !p-2 !min-w-[var(--touch)]" aria-label={t('sales.inc', { name: r.name })} onClick={() => setQty(r.product_id, r.qty + 1)}><Plus size={18} /></button></div>))}
@@ -95,18 +97,18 @@ export default function Sales() {
         return (<div key={k} className="card flex items-center gap-2 !p-3"><span className="flex-1 text-sm">{r.name}{r.rate == null && <span className="block text-xs text-error">{t('sales.extraNoCost')}</span>}</span>
           <NumericInput decimal aria-label={t('prod.qty')} className="inp !w-16" value={r.qty} onChange={v => updExtra(k, { qty: v })} />
           <select className="inp !w-24" aria-label={t('ing.unit')} value={r.unit} onChange={e => changeUnit(k, e.target.value as U)}>{units.map(u => <option key={u} value={u}>{unitLabel(u)}</option>)}</select>
-          <span className="text-xs text-muted w-14 text-end">{nf(xCost(r))}</span>
+          <span className="text-xs text-muted w-14 text-end">{money(xCost(r))}</span>
           <button className="icon-btn" aria-label={t('common.delete')} onClick={() => setEd({ ...ed, extras: ed.extras.filter((_: any, j: number) => j !== k) })}><X size={18} className="text-error" /></button></div>); })}
       <h3 className="font-bold">{t('sales.discount')}</h3>
       <div className="flex items-center gap-2 flex-wrap">{PCTS.map(p => <button key={p} className={`chip ${pct === p ? 'bg-primary text-white border-primary' : 'bg-surface border-line'}`} onClick={() => setEd({ ...ed, pct: String(p) })}>{nf(p)}%</button>)}
         <NumericInput className="inp !w-20" aria-label={t('sales.discount')} value={ed.pct} onChange={v => setEd({ ...ed, pct: v })} /><span className="text-sm">%</span></div>
       {!pctOk && <div role="alert" className="text-xs text-error">{t('order.err.pct')}</div>}
       <div className="sticky bottom-0 -mx-4 px-4 pt-2 pb-1 bg-bg border-t border-line space-y-2">
-        {T && <div className="text-sm space-y-0.5"><div className="flex justify-between"><span>{t('sales.subtotal')}</span><span>{nf(T.gross)}</span></div>
-          <div className="flex justify-between"><span>{t('sales.discountLine', { pct: nf(pct) })}</span><span>{T.discount_amt ? '−' : ''}{nf(T.discount_amt)}</span></div>
-          <div className="flex justify-between font-bold"><span>{t('sales.total')}</span><span>{nf(T.net)}</span></div>
-          <div className="flex justify-between text-muted"><span>{t('sales.costWithExtras')}</span><span>{nf(T.cost)}</span></div>
-          <div className="flex justify-between"><span>{t('sales.gross')}</span><b className={T.profit < 0 ? 'text-error' : 'text-success'}>{nf(T.profit)}</b></div></div>}
+        {T && <div className="text-sm space-y-0.5"><div className="flex justify-between"><span>{t('sales.subtotal')}</span><span>{money(T.gross)}</span></div>
+          <div className="flex justify-between"><span>{t('sales.discountLine', { pct: nf(pct) })}</span><span>{T.discount_amt ? '−' : ''}{money(T.discount_amt)}</span></div>
+          <div className="flex justify-between font-bold"><span>{t('sales.total')}</span><span>{money(T.net)}</span></div>
+          <div className="flex justify-between text-muted"><span>{t('sales.costWithExtras')}</span><span>{money(T.cost)}</span></div>
+          <div className="flex justify-between"><span>{t('sales.gross')}</span><b className={T.profit < 0 ? 'text-error' : 'text-success'}>{money(T.profit)}</b></div></div>}
         <div className="flex gap-2"><button className="btn flex-1" onClick={save}>{t('sales.save')}</button>{ed.id && <button className="btn2" aria-label={t('common.delete')} onClick={del}><Trash2 className="text-error" /></button>}</div></div>
     </Modal>}
   </div>);

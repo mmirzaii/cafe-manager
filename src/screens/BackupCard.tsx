@@ -8,9 +8,9 @@ export default function BackupCard() {
   const restore = async (e: any) => {
     const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
     try {
-      const { tables, sourceVersion, settings } = await readBackupFile(file);      // اعتبارسنجی کامل؛ تا اینجا هیچ تغییری در اطلاعات فعلی داده نشده است
+      const { tables, sourceVersion, settings, legacyCurrency } = await readBackupFile(file);      // اعتبارسنجی کامل؛ تا اینجا هیچ تغییری در اطلاعات فعلی داده نشده است
       const c = counts(tables);
-      const note = sourceVersion < 3 ? t('backup.oldFormat', { v: sourceVersion === 1 ? '1.0.0' : '1.1.0' }) : '';
+      const note = (sourceVersion < 3 ? t('backup.oldFormat', { v: sourceVersion === 1 ? '1.0.0' : '1.1.0' }) : '') + (legacyCurrency ? t('backup.legacyCurrency') : '');
       const ok = await confirm(t('backup.confirm', { note, ingredients: nf(c.ingredients), extras: nf(c.extras), products: nf(c.products), orders: nf(c.orders) }), { danger: true });
       if (!ok) return;
       await restoreTables(tables, settings); await alert(t('backup.done')); location.reload();
